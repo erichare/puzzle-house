@@ -644,7 +644,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse.MacWidget;
 				PRODUCT_NAME = PuzzleHouseMacWidget;
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_MAC_WIDGET_PROFILE_UUID)";
@@ -667,7 +667,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse.Messages;
 				PRODUCT_NAME = PuzzleHouseMessages;
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_MESSAGES_PROFILE_UUID)";
@@ -690,7 +690,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse.ShareExtension;
 				PRODUCT_NAME = PuzzleHouseShareExtension;
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_SHARE_EXTENSION_PROFILE_UUID)";
@@ -728,7 +728,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse;
 				PRODUCT_NAME = "Puzzle House";
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_APP_PROFILE_UUID)";
@@ -753,7 +753,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse.MacWidget;
 				PRODUCT_NAME = PuzzleHouseMacWidget;
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_MAC_WIDGET_PROFILE_UUID)";
@@ -775,7 +775,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse.ShareExtension;
 				PRODUCT_NAME = PuzzleHouseShareExtension;
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_SHARE_EXTENSION_PROFILE_UUID)";
@@ -799,7 +799,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse.MacShareExtension;
 				PRODUCT_NAME = PuzzleHouseMacShareExtension;
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_MAC_SHARE_EXTENSION_PROFILE_UUID)";
@@ -822,7 +822,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse.Messages;
 				PRODUCT_NAME = PuzzleHouseMessages;
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_MESSAGES_PROFILE_UUID)";
@@ -860,7 +860,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse;
 				PRODUCT_NAME = "Puzzle House";
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_APP_PROFILE_UUID)";
@@ -970,7 +970,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse;
 				PRODUCT_NAME = "Puzzle House";
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_MAC_APP_PROFILE_UUID)";
@@ -992,7 +992,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse.MacShareExtension;
 				PRODUCT_NAME = PuzzleHouseMacShareExtension;
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_MAC_SHARE_EXTENSION_PROFILE_UUID)";
@@ -1014,7 +1014,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse.Widget;
 				PRODUCT_NAME = PuzzleHouseWidget;
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_WIDGET_PROFILE_UUID)";
@@ -1037,7 +1037,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse.Widget;
 				PRODUCT_NAME = PuzzleHouseWidget;
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_WIDGET_PROFILE_UUID)";
@@ -1066,7 +1066,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jestats.PuzzleHouse;
 				PRODUCT_NAME = "Puzzle House";
 				PROVISIONING_PROFILE = "$(PUZZLE_HOUSE_MAC_APP_PROFILE_UUID)";

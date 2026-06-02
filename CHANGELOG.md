@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to Puzzle House are documented here. This project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.4.1]
+
+### Added
+- **Instant cold start.** The app now caches your houses and today's leaderboard
+  locally and paints them immediately on launch, then refreshes from iCloud in
+  the background — no more multi-second "Loading your houses…" spinner for
+  returning users.
+- **Offline resilience.** If iCloud is unreachable on launch, the app shows your
+  last-known data instead of an error screen.
+
+### Changed
+- Trimmed work off the launch critical path: identity and the household list now
+  load concurrently, and silent-push subscription setup, the offline-queue
+  drain, and notification scheduling run after the UI is already up.
+
+### Fixed
+- A failed background refresh (e.g. a brief network drop or a pull-to-refresh
+  while offline) no longer wipes a working screen — your data stays put and the
+  next refresh retries.
+- Switching to a house that fails to load now keeps the previous house on screen
+  instead of leaving an empty pane under the new house's name.
