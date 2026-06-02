@@ -10,6 +10,9 @@ final class FakeCloudKitService: CloudKitServicing, @unchecked Sendable {
     var members: [Household.ID: [Membership]]
     var resultsByDay: [Household.ID: [PuzzleDay: [PuzzleResult]]]
     var reactions: [Reaction] = []
+    /// When true, the per-household read queries throw — lets a test simulate a
+    /// transient failure on `refresh()` to verify a working screen survives it.
+    var shouldFailReads: Bool = false
 
     init(
         userID: String = "me",
@@ -63,7 +66,8 @@ final class FakeCloudKitService: CloudKitServicing, @unchecked Sendable {
     func ensureSyncSubscriptions() async {}
 
     func members(in householdID: Household.ID) async throws -> [Membership] {
-        members[householdID] ?? []
+        if shouldFailReads { throw CloudKitServiceError.accountUnavailable }
+        return members[householdID] ?? []
     }
 
     func ensureMembership(in householdID: Household.ID) async throws -> Membership? {
@@ -97,10 +101,12 @@ final class FakeCloudKitService: CloudKitServicing, @unchecked Sendable {
     }
 
     func results(in householdID: Household.ID, on day: PuzzleDay) async throws -> [PuzzleResult] {
-        resultsByDay[householdID]?[day] ?? []
+        if shouldFailReads { throw CloudKitServiceError.accountUnavailable }
+        return resultsByDay[householdID]?[day] ?? []
     }
 
     func recentResults(in householdID: Household.ID, since day: PuzzleDay) async throws -> [PuzzleResult] {
+        if shouldFailReads { throw CloudKitServiceError.accountUnavailable }
         let allDays = resultsByDay[householdID] ?? [:]
         return allDays.flatMap { d, results in d >= day ? results : [] }
     }

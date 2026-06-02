@@ -22,9 +22,11 @@ struct PuzzleHouseMacApp: App {
         let queue = appGroup.map { OfflineWriteQueue(container: $0) }
         let widgetStore = appGroup.map { WidgetSnapshotStore(container: $0) }
         let archiveStore = appGroup.map { ResultArchiveStore(container: $0) }
+        let cacheStore = appGroup.map { HouseholdCacheStore(container: $0) }
         let service = CloudKitService(writeQueue: queue)
         let store = HouseholdStore(
-            service: service, queue: queue, widgetStore: widgetStore, archiveStore: archiveStore
+            service: service, queue: queue, widgetStore: widgetStore,
+            archiveStore: archiveStore, cacheStore: cacheStore
         )
         _store = State(wrappedValue: store)
         PuzzleHouseSharedStore.current = store

@@ -1,6 +1,6 @@
 name: Release
 
-# Tag-driven release pipeline for Puzzle House. Push `v0.1.0` (etc.) and
+# Tag-driven release pipeline for Puzzle House. Push `v0.4.1` (etc.) and
 # this workflow:
 #   1. Bumps CURRENT_PROJECT_VERSION to the GitHub run number (App Store
 #      Connect rejects duplicate build numbers, so this gives us a
@@ -42,7 +42,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag name to release (e.g. v0.1.0)"
+        description: "Tag name to release (e.g. v0.4.1)"
         required: true
 
 permissions:
@@ -152,7 +152,7 @@ jobs:
               exit 1
             }
 
-      # MARKETING_VERSION stays at whatever project.yml says (0.1.0,
+      # MARKETING_VERSION stays at whatever project.yml says (0.4.1,
       # etc.); CURRENT_PROJECT_VERSION must monotonically increase per
       # upload — App Store Connect rejects duplicates. Using the
       # GitHub run number gives us a stable, increasing integer.

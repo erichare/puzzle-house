@@ -9,8 +9,14 @@ final class FailingFakeService: CloudKitServicing, @unchecked Sendable {
     var households: [Household] = []
     var members: [Household.ID: [Membership]] = [:]
     var shouldFailSubmit: Bool = false
+    /// Simulates "no iCloud account" — `currentUserRecordName()` throws, which
+    /// the store treats as a sign-out (discard cache + surface error).
+    var shouldFailIdentity: Bool = false
 
-    func currentUserRecordName() async throws -> String { userID }
+    func currentUserRecordName() async throws -> String {
+        if shouldFailIdentity { throw CloudKitServiceError.accountUnavailable }
+        return userID
+    }
     func households() async throws -> [Household] { households }
     func createHousehold(name: String, iconEmoji: String) async throws -> Household {
         throw CloudKitServiceError.accountUnavailable

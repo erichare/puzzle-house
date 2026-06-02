@@ -72,6 +72,7 @@ public final class HouseholdStore {
     private let notifications: any NotificationServicing
     private let widgetStore: WidgetSnapshotStore?
     private let archiveStore: ResultArchiveStore?
+    private let cacheStore: HouseholdCacheStore?
     private let clock: @Sendable () -> Date
 
     public init(
@@ -80,6 +81,7 @@ public final class HouseholdStore {
         notifications: any NotificationServicing = NotificationService(),
         widgetStore: WidgetSnapshotStore? = nil,
         archiveStore: ResultArchiveStore? = nil,
+        cacheStore: HouseholdCacheStore? = nil,
         preferences: UserPreferences = .init(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
@@ -88,6 +90,7 @@ public final class HouseholdStore {
         self.notifications = notifications
         self.widgetStore = widgetStore
         self.archiveStore = archiveStore
+        self.cacheStore = cacheStore
         self.preferences = preferences
         self.clock = now
         self.today = PuzzleDay(date: now(), timeZone: .current)
@@ -170,25 +173,163 @@ public final class HouseholdStore {
     // MARK: - Bootstrap
 
     public func bootstrap() async {
-        state = .loading
+        // Paint the last-known state from the local cache immediately so a cold
+        // start shows the user's houses without waiting on the network. Returns
+        // false on a first-ever launch (nothing cached) — then we show the
+        // spinner while the first load runs.
+        var painted = hydrateFromCache()
+        if !painted { state = .loading }
         do {
-            self.currentUserID = try await service.currentUserRecordName()
-            self.households = try await service.households()
-            // Subscribe for silent pushes so other members' changes refresh us.
-            await service.ensureSyncSubscriptions()
-            self.selectedHouseholdID = households.first?.id
+            // Identity and the household list don't depend on each other — fetch
+            // them concurrently to shave a round-trip off the critical path.
+            async let identity = service.currentUserRecordName()
+            async let houses = service.households()
+            let liveUserID = try await identity
+            let liveHouseholds = try await houses
+
+            // Optimistic paint may have shown a *previous* iCloud account's
+            // data. If the account changed since we cached, discard everything
+            // (including the on-disk caches) before adopting the new account.
+            if painted, let cached = currentUserID, cached != liveUserID {
+                discardHydratedState()
+                painted = false
+            }
+            currentUserID = liveUserID
+            households = liveHouseholds
+
+            // Reconcile the selection against the live list so a house deleted
+            // on another device doesn't linger — and can't resurrect from cache.
+            if let selected = selectedHouseholdID,
+               !households.contains(where: { $0.id == selected }) {
+                selectedHouseholdID = households.first?.id
+                clearSelectedHouseholdData()
+            } else if selectedHouseholdID == nil {
+                selectedHouseholdID = households.first?.id
+            }
+
             if let id = selectedHouseholdID {
-                await loadHousehold(id)
-                await drainPendingResults()   // catch up on Share-Ext submissions
+                await loadHousehold(id, destructiveOnError: !painted)
             }
-            notificationStatus = await notifications.currentAuthorizationStatus()
-            if notificationStatus == .authorized {
-                await rescheduleNotifications()
+            // A destructive load failure (first-ever launch) leaves state in
+            // `.error`; don't paper over it with `.ready`.
+            if case .error = state {} else {
+                state = .ready
+                writeCacheSnapshot()
             }
-            state = .ready
         } catch {
-            state = .error(String(describing: error))
+            // Distinguish "no iCloud account / signed out" (discard — we must
+            // not keep showing a gone account's data) from a transient network
+            // blip (keep the cache-painted screen rather than nuking it).
+            if !painted || isAccountFailure(error) {
+                if painted { discardHydratedState() }
+                state = .error(String(describing: error))
+            }
+            // else: transient failure with cached data on screen — keep it.
         }
+
+        // Everything below is off the critical path — none of it affects first
+        // paint, so it runs only after we're already `.ready`.
+        Task { await service.ensureSyncSubscriptions() }  // idempotent setup
+        await drainPendingResults()   // catch up on Share-Ext submissions
+        notificationStatus = await notifications.currentAuthorizationStatus()
+        if notificationStatus == .authorized {
+            await rescheduleNotifications()
+        }
+    }
+
+    // MARK: - Local cache (stale-while-revalidate)
+
+    /// Synchronously paint the last cached state so the very first SwiftUI
+    /// render already sees `.ready` instead of the loading spinner. No `await`
+    /// happens between reading the file and assigning `state`, so the spinner
+    /// never flashes. Returns whether a snapshot was applied.
+    /// Internal (not private) so unit tests can exercise the day-rollover and
+    /// hit/miss logic in isolation from the network revalidation.
+    func hydrateFromCache() -> Bool {
+        guard let snapshot = cacheStore?.read() else { return false }
+        currentUserID = snapshot.currentUserID
+        households = snapshot.households
+        selectedHouseholdID = snapshot.selectedHouseholdID
+        members = snapshot.members
+        recentResults = snapshot.recentResults
+        reactions = snapshot.reactions
+
+        // Day rollover: only treat cached "today" results as today's if they
+        // were written today (in the selected household's time zone). Otherwise
+        // drop them — but keep households, roster, and the rolling history so
+        // the shell and streaks still render without a flicker.
+        let timeZone = snapshot.households
+            .first(where: { $0.id == snapshot.selectedHouseholdID })?.timeZone ?? .current
+        let liveToday = PuzzleDay(date: clock(), timeZone: timeZone)
+        today = liveToday
+        todayResults = snapshot.dayISO == liveToday.isoString ? snapshot.todayResults : []
+
+        // All-time history lives in its own local archive (keyed by household);
+        // read it synchronously too so charts / achievements render instantly.
+        if let selected = snapshot.selectedHouseholdID {
+            allResults = archiveStore?.read(householdID: selected) ?? []
+        }
+
+        state = .ready
+        return true
+    }
+
+    /// Persist the current state so the next cold start can paint instantly.
+    /// Written synchronously (the payload is a few hundred bytes, atomic) —
+    /// same as `writeWidgetSnapshot()` — so the on-disk cache is always coherent
+    /// with what's on screen right after any mutation.
+    private func writeCacheSnapshot() {
+        guard let cacheStore, let uid = currentUserID else { return }
+        let snapshot = HouseholdCacheSnapshot(
+            currentUserID: uid,
+            households: households,
+            selectedHouseholdID: selectedHouseholdID,
+            members: members,
+            todayResults: todayResults,
+            recentResults: recentResults,
+            reactions: reactions,
+            dayISO: today.isoString,
+            updatedAt: clock()
+        )
+        cacheStore.write(snapshot)
+    }
+
+    /// Wipe everything tied to the signed-in account, including the on-disk app
+    /// and widget caches — used when the cache turns out to belong to a
+    /// different iCloud user, or the user signed out, so neither the app nor the
+    /// widget keeps showing the previous account's data.
+    private func discardHydratedState() {
+        currentUserID = nil
+        households = []
+        selectedHouseholdID = nil
+        clearSelectedHouseholdData()
+        cacheStore?.clear()
+        widgetStore?.clear()
+    }
+
+    /// Clear the per-household data (roster, results, reactions) without
+    /// touching the household list — used when the selected house is gone but
+    /// others remain.
+    private func clearSelectedHouseholdData() {
+        members = []
+        todayResults = []
+        recentResults = []
+        allResults = []
+        reactions = []
+    }
+
+    /// Whether an error means "no usable iCloud account" (discard cached data
+    /// and surface an error) rather than a transient blip (keep showing stale
+    /// data). Mirrors the CloudKit failure classification in `friendlyShareError`.
+    private func isAccountFailure(_ error: Error) -> Bool {
+        if let ck = error as? CKError { return ck.code == .notAuthenticated }
+        if let svc = error as? CloudKitServiceError {
+            switch svc {
+            case .accountUnavailable, .missingContainer: return true
+            case .householdNotFound, .zoneCreationFailed, .shareCreationFailed: return false
+            }
+        }
+        return false
     }
 
     // MARK: - Notifications
@@ -235,8 +376,14 @@ public final class HouseholdStore {
     }
 
     public func switchHousehold(_ id: Household.ID) async {
+        let previous = selectedHouseholdID
         selectedHouseholdID = id
-        await loadHousehold(id)
+        // On a failed switch, revert the selection so the header and the
+        // on-screen data stay coherent (we keep the previous house showing
+        // rather than an empty pane under the new house's name).
+        if await loadHousehold(id) == false {
+            selectedHouseholdID = previous
+        }
     }
 
     public func refresh() async {
@@ -322,7 +469,14 @@ public final class HouseholdStore {
         }
     }
 
-    private func loadHousehold(_ id: Household.ID) async {
+    /// Loads the selected household's roster, results, and reactions.
+    /// - Parameter destructiveOnError: when `true`, a query failure flips the
+    ///   whole app into `.error`. Pass `true` only when there's no already-good
+    ///   data on screen to fall back on (a first-ever launch). A background
+    ///   refresh passes `false`, so a transient blip never nukes a working
+    ///   screen. Returns whether the load committed fresh data.
+    @discardableResult
+    private func loadHousehold(_ id: Household.ID, destructiveOnError: Bool = false) async -> Bool {
         isLoadingHousehold = true
         defer { isLoadingHousehold = false }
 
@@ -334,14 +488,22 @@ public final class HouseholdStore {
         async let m = try service.members(in: id)
         async let r = try service.results(in: id, on: today)
         async let recent = try service.recentResults(in: id, since: windowStart)
+        let loadedMembers: [Membership]
+        let loadedToday: [PuzzleResult]
+        let loadedRecent: [PuzzleResult]
         do {
-            members = try await m
-            todayResults = Self.dedupe(try await r)
-            recentResults = Self.dedupe(try await recent)
+            // Stage into locals and commit together, so a mid-flight failure
+            // can't leave a half-updated screen (or clobber good cached data).
+            loadedMembers = try await m
+            loadedToday = Self.dedupe(try await r)
+            loadedRecent = Self.dedupe(try await recent)
         } catch {
-            state = .error(String(describing: error))
-            return
+            if destructiveOnError { state = .error(String(describing: error)) }
+            return false
         }
+        members = loadedMembers
+        todayResults = loadedToday
+        recentResults = loadedRecent
         // Self-heal: if we belong to this house but have no membership record
         // yet (joined before membership-on-join shipped, or the accept-time
         // write lost a race with zone replication), create one now so we show
@@ -362,9 +524,11 @@ public final class HouseholdStore {
         await refreshArchive(householdID: id)
         detectCelebration()
         writeWidgetSnapshot()
+        writeCacheSnapshot()
         #if canImport(WidgetKit)
         WidgetCenter.shared.reloadAllTimelines()
         #endif
+        return true
     }
 
     /// Read the on-disk archive, backfill all-time from CloudKit the first time
@@ -451,6 +615,7 @@ public final class HouseholdStore {
         if let idx = households.firstIndex(where: { $0.id == household.id }) {
             households[idx] = updated
         }
+        writeCacheSnapshot()
     }
 
     public func deleteHousehold(_ household: Household) async throws {
@@ -460,13 +625,11 @@ public final class HouseholdStore {
         if selectedHouseholdID == household.id {
             selectedHouseholdID = households.first?.id
             if let id = selectedHouseholdID { await loadHousehold(id) }
-            else {
-                members = []
-                todayResults = []
-                recentResults = []
-                allResults = []
-            }
+            else { clearSelectedHouseholdData() }
         }
+        // Persist the smaller list so a relaunch can't resurrect the deleted
+        // house from a stale cache (bootstrap's reconcile is the second guard).
+        writeCacheSnapshot()
     }
 
     public func inviteURL(for household: Household) async throws -> URL {
@@ -544,6 +707,7 @@ public final class HouseholdStore {
             archiveStore.write(allResults, householdID: id)
         }
         writeWidgetSnapshot()
+        writeCacheSnapshot()
     }
 
     public func deleteResult(_ result: PuzzleResult) async throws {
@@ -553,6 +717,7 @@ public final class HouseholdStore {
         recentResults.removeAll { $0.id == result.id }
         allResults.removeAll { $0.id == result.id }
         archiveStore?.write(allResults, householdID: householdID)
+        writeCacheSnapshot()
     }
 
     public func react(to resultID: PuzzleResult.ID, emoji: String) async throws {
@@ -564,12 +729,14 @@ public final class HouseholdStore {
         reactions.removeAll { $0.targetResultID == resultID && $0.authorUserID == uid }
         let id = Reaction.deterministicID(targetResultID: resultID, authorUserID: uid)
         reactions.append(Reaction(id: id, targetResultID: resultID, authorUserID: uid, emoji: emoji))
+        writeCacheSnapshot()
     }
 
     public func clearMyReaction(on resultID: PuzzleResult.ID) async throws {
         guard let householdID = selectedHouseholdID, let uid = currentUserID else { return }
         try await service.clearReaction(to: resultID, in: householdID)
         reactions.removeAll { $0.targetResultID == resultID && $0.authorUserID == uid }
+        writeCacheSnapshot()
     }
 
     public func myReaction(for resultID: PuzzleResult.ID) -> String? {
@@ -702,6 +869,7 @@ public final class HouseholdStore {
         // ever has to be typed once.
         ProfileDefaults.displayName = displayName
         ProfileDefaults.avatarEmoji = avatarEmoji
+        writeCacheSnapshot()
     }
 
     /// Replace our placeholder membership name with the name we picked
@@ -732,6 +900,7 @@ public final class HouseholdStore {
         guard let householdID = selectedHouseholdID else { return }
         try await service.removeMember(userID: membership.userID, from: householdID)
         members = members.filter { $0.userID != membership.userID }
+        writeCacheSnapshot()
     }
 
     /// Leave a shared house (or delete it if you're the owner). Mirrors the
