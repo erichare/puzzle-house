@@ -40,6 +40,24 @@ public struct PuzzleResult: Hashable, Sendable, Codable, Identifiable {
 }
 
 public extension PuzzleResult {
+    /// A copy relocated to a different household — used when restoring a backup
+    /// into a freshly-created zone. The deterministic `id` is independent of the
+    /// household, so it (and authorship) carry over unchanged.
+    func withHouseholdID(_ newHouseholdID: Household.ID) -> PuzzleResult {
+        PuzzleResult(
+            id: id,
+            householdID: newHouseholdID,
+            authorUserID: authorUserID,
+            gameID: gameID,
+            puzzleNumber: puzzleNumber,
+            puzzleDay: puzzleDay,
+            rawScore: rawScore,
+            rawPayload: rawPayload,
+            gridData: gridData,
+            submittedAt: submittedAt
+        )
+    }
+
     /// Deterministic record ID. Two submissions of the same puzzle by the
     /// same author collapse onto the same CloudKit record so they overwrite
     /// each other instead of accumulating duplicates.

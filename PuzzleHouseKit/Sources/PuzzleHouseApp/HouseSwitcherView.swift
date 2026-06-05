@@ -8,6 +8,7 @@ public struct HouseSwitcherView: View {
     @State private var inviting: Household?
     @State private var managingMembers: Household?
     @State private var deleting: Household?
+    @State private var backingUp: Household?
     @State private var errorMessage: String?
 
     public init(store: HouseholdStore) {
@@ -43,22 +44,32 @@ public struct HouseSwitcherView: View {
             .sheet(item: $managingMembers) { household in
                 ManageMembersSheet(store: store, household: household)
             }
+            .sheet(item: $backingUp) { household in
+                BackupBeforeDeleteSheet(store: store, household: household)
+            }
             .alert(item: errorBinding) { msg in
                 Alert(title: Text("Something went wrong"), message: Text(msg.text))
             }
             .confirmationDialog(
-                deleting.map { "Leave \($0.name)?" } ?? "",
+                deleting.map { deleteTitle($0) } ?? "",
                 isPresented: deleteConfirmationBinding,
                 presenting: deleting
             ) { household in
-                Button("Delete", role: .destructive) {
+                let isOwner = household.createdByUserID == store.currentUserID
+                // Owners delete the only copy for everyone — make exporting a
+                // backup the prominent first step (only the active house is
+                // loaded, so gate on selection).
+                if isOwner && household.id == store.selectedHouseholdID {
+                    Button("Export backup first\u{2026}") { backingUp = household }
+                }
+                Button(isOwner ? "Delete" : "Leave", role: .destructive) {
                     Task { await delete(household) }
                 }
                 Button("Cancel", role: .cancel) { deleting = nil }
             } message: { household in
                 let isOwner = household.createdByUserID == store.currentUserID
                 Text(isOwner
-                     ? "This permanently deletes \(household.name) and every result inside it for all members."
+                     ? "This permanently deletes \(household.name) and every result inside it for all members. This can't be undone."
                      : "You'll stop seeing results for \(household.name). The owner keeps the house and its history.")
             }
         }
@@ -133,6 +144,11 @@ public struct HouseSwitcherView: View {
 
     private var deleteConfirmationBinding: Binding<Bool> {
         Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
+    }
+
+    private func deleteTitle(_ household: Household) -> String {
+        let isOwner = household.createdByUserID == store.currentUserID
+        return isOwner ? "Delete \(household.name)?" : "Leave \(household.name)?"
     }
 
     private func delete(_ household: Household) async {

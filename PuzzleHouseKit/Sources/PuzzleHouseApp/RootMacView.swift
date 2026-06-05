@@ -55,6 +55,7 @@ public struct RootMacView: View {
     @State private var inviting: Household?
     @State private var managingMembers: Household?
     @State private var deleting: Household?
+    @State private var backingUp: Household?
     @State private var errorMessage: String?
 
     public init(store: HouseholdStore, coordinator: MacUICoordinator) {
@@ -125,16 +126,23 @@ public struct RootMacView: View {
         .sheet(item: $editing) { HouseEditSheet(store: store, household: $0) }
         .sheet(item: $inviting) { InviteSheet(store: store, household: $0) }
         .sheet(item: $managingMembers) { ManageMembersSheet(store: store, household: $0) }
+        .sheet(item: $backingUp) { BackupBeforeDeleteSheet(store: store, household: $0) }
         .sheet(isPresented: $coordinator.showAddResult) {
             MacAddResultSheet { parsed, raw in
                 try await store.submit(parsed: parsed, rawPayload: raw)
             }
         }
         .confirmationDialog(
-            deleting.map { "Leave \($0.name)?" } ?? "",
+            deleting.map { "\(deleteButtonTitle($0)) \($0.name)?" } ?? "",
             isPresented: deleteConfirmationBinding,
             presenting: deleting
         ) { household in
+            let isOwner = household.createdByUserID == store.currentUserID
+            // Owners delete the only copy for everyone — offer a backup first
+            // (only the active house is loaded, so gate on selection).
+            if isOwner && household.id == store.selectedHouseholdID {
+                Button("Export backup first\u{2026}") { backingUp = household }
+            }
             Button(deleteButtonTitle(household), role: .destructive) {
                 Task { await delete(household) }
             }
@@ -142,12 +150,13 @@ public struct RootMacView: View {
         } message: { household in
             let isOwner = household.createdByUserID == store.currentUserID
             Text(isOwner
-                 ? "This permanently deletes \(household.name) and every result inside it for all members."
+                 ? "This permanently deletes \(household.name) and every result inside it for all members. This can't be undone."
                  : "You'll stop seeing results for \(household.name). The owner keeps the house and its history.")
         }
         .alert(item: errorBinding) { msg in
             Alert(title: Text("Something went wrong"), message: Text(msg.text))
         }
+        .undoDeletedResult(store: store)
     }
 
     // MARK: Sidebar

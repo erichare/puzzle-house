@@ -45,6 +45,23 @@ public struct Membership: Hashable, Sendable, Codable, Identifiable {
 }
 
 public extension Membership {
+    /// A copy relocated to a different household — used when restoring a backup
+    /// into a freshly-created zone. The deterministic `id` embeds the household,
+    /// so it's recomputed for the new one; name, avatar, role, and userID carry
+    /// over unchanged.
+    func withHouseholdID(_ newHouseholdID: Household.ID) -> Membership {
+        Membership(
+            id: Membership.deterministicID(householdID: newHouseholdID, userID: userID),
+            householdID: newHouseholdID,
+            userID: userID,
+            displayName: displayName,
+            avatarEmoji: avatarEmoji,
+            avatarPhotoData: avatarPhotoData,
+            role: role,
+            joinedAt: joinedAt
+        )
+    }
+
     /// Names we write automatically when we don't yet know who someone is — the
     /// owner default and the joiner default. Treated as "unset" so we can prompt
     /// for a real name and safely overwrite them, while leaving any name the
