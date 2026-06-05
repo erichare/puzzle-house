@@ -62,6 +62,10 @@ public final class HouseholdStore {
     /// `detectCelebration`, presented by the root view, cleared via
     /// `consumeCelebration()`.
     public private(set) var pendingCelebration: Celebration?
+    /// The most recently deleted result, kept briefly so the UI can offer a
+    /// one-tap Undo. Re-submitting restores it exactly (deterministic ID).
+    /// Cleared on undo, on a timeout the UI drives, or when the house changes.
+    public private(set) var recentlyDeletedResult: PuzzleResult?
     public var preferences: UserPreferences
 
     /// How many days of history to keep loaded for streak math.
@@ -73,6 +77,7 @@ public final class HouseholdStore {
     private let widgetStore: WidgetSnapshotStore?
     private let archiveStore: ResultArchiveStore?
     private let cacheStore: HouseholdCacheStore?
+    private let backupStore: BackupStore?
     private let clock: @Sendable () -> Date
 
     public init(
@@ -82,6 +87,7 @@ public final class HouseholdStore {
         widgetStore: WidgetSnapshotStore? = nil,
         archiveStore: ResultArchiveStore? = nil,
         cacheStore: HouseholdCacheStore? = nil,
+        backupStore: BackupStore? = nil,
         preferences: UserPreferences = .init(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
@@ -91,6 +97,7 @@ public final class HouseholdStore {
         self.widgetStore = widgetStore
         self.archiveStore = archiveStore
         self.cacheStore = cacheStore
+        self.backupStore = backupStore
         self.preferences = preferences
         self.clock = now
         self.today = PuzzleDay(date: now(), timeZone: .current)
@@ -316,6 +323,7 @@ public final class HouseholdStore {
         recentResults = []
         allResults = []
         reactions = []
+        recentlyDeletedResult = nil
     }
 
     /// Whether an error means "no usable iCloud account" (discard cached data
@@ -377,6 +385,10 @@ public final class HouseholdStore {
 
     public func switchHousehold(_ id: Household.ID) async {
         let previous = selectedHouseholdID
+        // A pending undo belongs to the house the result was deleted in; drop it
+        // on a real switch so we can't re-submit into — or paint a banner over —
+        // a different house.
+        if id != previous { recentlyDeletedResult = nil }
         selectedHouseholdID = id
         // On a failed switch, revert the selection so the header and the
         // on-screen data stay coherent (we keep the previous house showing
@@ -525,6 +537,7 @@ public final class HouseholdStore {
         detectCelebration()
         writeWidgetSnapshot()
         writeCacheSnapshot()
+        snapshotBackupIfDue()
         #if canImport(WidgetKit)
         WidgetCenter.shared.reloadAllTimelines()
         #endif
@@ -718,6 +731,23 @@ public final class HouseholdStore {
         allResults.removeAll { $0.id == result.id }
         archiveStore?.write(allResults, householdID: householdID)
         writeCacheSnapshot()
+        // Offer a recovery window: a hard delete is otherwise irreversible.
+        recentlyDeletedResult = result
+    }
+
+    /// Undo a result deletion by re-submitting it. `submit` is idempotent on the
+    /// deterministic record ID, so the original CloudKit record comes back
+    /// exactly. No-op if the marker was already consumed/cleared.
+    public func restoreResult(_ result: PuzzleResult) async throws {
+        recentlyDeletedResult = nil
+        try await service.submit(result)
+        insertOptimistically(result)
+        await refresh()
+    }
+
+    /// Dismiss the pending Undo affordance without restoring (timeout / manual).
+    public func clearRecentlyDeletedResult() {
+        recentlyDeletedResult = nil
     }
 
     public func react(to resultID: PuzzleResult.ID, emoji: String) async throws {
@@ -742,6 +772,125 @@ public final class HouseholdStore {
     public func myReaction(for resultID: PuzzleResult.ID) -> String? {
         guard let uid = currentUserID else { return nil }
         return reactions.first { $0.targetResultID == resultID && $0.authorUserID == uid }?.emoji
+    }
+
+    // MARK: - Backup
+
+    /// Assemble a complete, portable backup of the selected household from the
+    /// already-loaded in-memory state: metadata, roster, all-time results (the
+    /// longitudinal record worth protecting, read from the local archive), and
+    /// the reactions currently held. Returns nil when no house is selected.
+    ///
+    /// Reactions are the recent rolling window the app keeps in memory rather
+    /// than the full all-time set — acceptable since reactions are ephemeral;
+    /// the results (the data worth protecting) are complete.
+    public func makeBackup() -> HouseholdBackup? {
+        guard let household = selectedHousehold else { return nil }
+        return HouseholdBackup(
+            exportedAt: clock(),
+            household: household,
+            members: members,
+            results: allResults,
+            reactions: reactions
+        )
+    }
+
+    /// Write a full durable backup of the just-loaded household to this member's
+    /// own on-device store, throttled to once a day per house. Runs off the main
+    /// actor (file I/O); the throttle stamp updates only on a successful write so
+    /// a failure retries on the next load.
+    private func snapshotBackupIfDue() {
+        guard let backupStore, let backup = makeBackup() else { return }
+        let key = "puzzle-house.lastBackup.\(backup.household.id)"
+        let now = clock()
+        if let last = UserDefaults.standard.object(forKey: key) as? Date,
+           now.timeIntervalSince(last) < 24 * 60 * 60 {
+            return
+        }
+        Task.detached(priority: .utility) {
+            if backupStore.write(backup) {
+                UserDefaults.standard.set(now, forKey: key)
+            }
+        }
+    }
+
+    /// Locally-stored backups for households NOT in the current live list — i.e.
+    /// houses that have gone away (e.g. the creator's account is no longer
+    /// reachable) and can be rebuilt from this device's copy. Drives the
+    /// "Restore a saved house" list in Settings.
+    public func restorableBackups() -> [HouseholdBackup] {
+        guard let backupStore else { return [] }
+        let liveIDs = Set(households.map(\.id))
+        return backupStore.readAll().filter { !liveIDs.contains($0.household.id) }
+    }
+
+    /// Outcome of a restore: the rebuilt household plus how many results actually
+    /// made it into CloudKit, so the UI can flag a partial restore (e.g. some
+    /// writes failed on a flaky connection) instead of reporting a misleading
+    /// success.
+    public struct RestoreOutcome: Sendable {
+        public let household: Household
+        public let restoredResults: Int
+        public let totalResults: Int
+        public var isComplete: Bool { restoredResults == totalResults }
+    }
+
+    /// Rebuild a household from a backup bundle in the current user's own
+    /// CloudKit account — recovering a house whose original zone is gone, or
+    /// importing an exported file. The new house gets a fresh zone owned by this
+    /// user; results and roster entries are rewritten to the new household ID
+    /// (authorship preserved via `authorUserID`). Other members rejoin via a
+    /// fresh invite — their history is already restored.
+    @discardableResult
+    public func restore(from backup: HouseholdBackup) async throws -> RestoreOutcome {
+        // 1. Fresh zone + household in our private DB. `createHousehold` also
+        //    writes our own owner membership.
+        var new = try await service.createHousehold(
+            name: backup.household.name,
+            iconEmoji: backup.household.iconEmoji
+        )
+        // Preserve the original time zone (createHousehold uses the device's).
+        if backup.household.timeZoneIdentifier != new.timeZoneIdentifier {
+            var adjusted = new
+            adjusted.timeZoneIdentifier = backup.household.timeZoneIdentifier
+            try? await service.update(adjusted)
+            new = adjusted   // keep the local copy in step with CloudKit
+        }
+        // 2. Re-seed results under the new household ID, counting successes so a
+        //    partial write (flaky network) is surfaced rather than hidden behind
+        //    the locally-seeded archive below. `submit` writes each record as-is
+        //    (authorUserID preserved) and queues failures for later retry.
+        var restored = 0
+        for result in backup.results {
+            do {
+                try await service.submit(result.withHouseholdID(new.id))
+                restored += 1
+            } catch {
+                continue
+            }
+        }
+        // 3. Re-seed other members so the roster looks complete before they
+        //    rejoin. Skip our own — `createHousehold` already made our owner
+        //    membership, and we don't want to downgrade our role to the backup's.
+        for membership in backup.members where membership.userID != currentUserID {
+            try? await service.updateMembership(membership.withHouseholdID(new.id))
+        }
+        // Seed the local all-time archive immediately so the restored house
+        // shows its full history right away, without waiting for CloudKit's
+        // query index to catch up with the re-submitted records.
+        archiveStore?.write(backup.results.map { $0.withHouseholdID(new.id) }, householdID: new.id)
+        // The source orphan backup (if any) is superseded by the rebuilt house —
+        // drop it so it doesn't reappear as restorable and invite a duplicate
+        // restore. A no-op for imported files (not in our store).
+        backupStore?.clear(householdID: backup.household.id)
+        // 4. Adopt + switch to the restored house (also writes a fresh backup).
+        if !households.contains(where: { $0.id == new.id }) {
+            households.append(new)
+        }
+        await switchHousehold(new.id)
+        return RestoreOutcome(
+            household: new, restoredResults: restored, totalResults: backup.results.count
+        )
     }
 
     // MARK: - Remote notification handling

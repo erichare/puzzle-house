@@ -60,6 +60,7 @@ public struct PuzzleHouseRootView: View {
 
     private var content: some View {
         PuzzleHouseAdaptiveRoot(store: store)
+            .undoDeletedResult(store: store)
     }
 }
 

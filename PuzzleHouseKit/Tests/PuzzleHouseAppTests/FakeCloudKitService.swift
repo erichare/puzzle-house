@@ -137,5 +137,9 @@ final class FakeCloudKitService: CloudKitServicing, @unchecked Sendable {
                 return
             }
         }
+        // Not found → upsert into its household. Mirrors the real service's
+        // `.changedKeys` save, which creates the record if it doesn't exist
+        // (relied on by restore to re-seed other members' roster entries).
+        members[membership.householdID, default: []].append(membership)
     }
 }

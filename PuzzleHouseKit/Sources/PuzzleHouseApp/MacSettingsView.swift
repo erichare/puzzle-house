@@ -148,6 +148,17 @@ public struct MacSettingsView: View {
                     Text("No active house").foregroundStyle(.secondary)
                 }
             }
+            Section {
+                if store.selectedHousehold != nil {
+                    BackupExportButton(store: store)
+                }
+                BackupRestoreControls(store: store)
+            } header: {
+                Text("Backup & Restore")
+            } footer: {
+                Text("Export saves this house — members, all results, and reactions — as a file you can keep anywhere. Restore rebuilds a house from a backup, so a house isn't lost for good if its owner leaves iCloud. Your data otherwise lives only in iCloud.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
     }
