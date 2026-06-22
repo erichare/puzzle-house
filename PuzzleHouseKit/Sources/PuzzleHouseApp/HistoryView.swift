@@ -4,9 +4,10 @@ import PuzzleParsers
 import PuzzleScoring
 import PuzzleUI
 
-/// Groups the rolling 14-day history by day and lets the user expand each
-/// day to see who played what. Pulled straight from `recentResults` so
-/// there's no extra fetch.
+/// Groups the full all-time history by day and lets the user expand each
+/// day to see who played what. Pulled straight from `allResults` (the local
+/// all-time archive) so there's no extra fetch — and so history isn't capped
+/// to the 14-day streak window that `recentResults` keeps loaded.
 public struct HistoryView: View {
     @Bindable var store: HouseholdStore
 
@@ -16,7 +17,7 @@ public struct HistoryView: View {
 
     public var body: some View {
         Group {
-            if store.recentResults.isEmpty {
+            if store.allResults.isEmpty {
                 PuzzleEmptyState(
                     symbol: "clock.arrow.circlepath",
                     title: "No history yet",
@@ -95,7 +96,7 @@ public struct HistoryView: View {
     }
 
     private var groupedDays: [DayGroup] {
-        let byDay = Dictionary(grouping: store.recentResults, by: \.puzzleDay)
+        let byDay = Dictionary(grouping: store.allResults, by: \.puzzleDay)
         let formatter = DateFormatter()
         formatter.dateStyle = .full
         let tz = store.selectedHousehold?.timeZone ?? .current
