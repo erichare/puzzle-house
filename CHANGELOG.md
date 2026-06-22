@@ -3,6 +3,24 @@
 All notable changes to Puzzle House are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1]
+
+### Fixed
+- **Full history restored.** The History tab now shows your complete all-time
+  history grouped by day instead of only the most recent ~15 days. It reads from
+  the local all-time archive (the same source that already powers charts,
+  achievements, and member profiles), so there's no extra fetch and it renders
+  instantly on launch. The 14-day rolling window is still used internally for
+  streak math and today's leaderboard.
+
+## [0.5.0]
+
+### Added
+- **Data safety: backup, export, undo & restore.** Puzzle House now keeps local
+  backups of your household data and can export them, so your history isn't tied
+  to a single iCloud zone. Deleting a result offers a one-tap Undo, and a full
+  restore flow can bring a household's data back from a backup.
+
 ## [0.4.1]
 
 ### Added
