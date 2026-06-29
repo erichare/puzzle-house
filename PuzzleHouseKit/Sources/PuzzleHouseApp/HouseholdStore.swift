@@ -11,8 +11,10 @@ import PuzzleScoring
 import PuzzleUI
 
 /// Observable application state. Holds the current user, the list of
-/// households the user belongs to, the active household, today's results, and
-/// a 14-day rolling window used for streak math.
+/// households the user belongs to, the active household, today's results, a
+/// 14-day rolling window (`recentResults`) used for today's leaderboard,
+/// notifications, and the weekly recap, and the all-time archive (`allResults`)
+/// that powers streaks, charts, achievements, and member profiles.
 /// Process-wide accessor so the `AppDelegate` (which exists outside the
 /// SwiftUI hierarchy) can route incoming silent pushes to whichever store
 /// the app set up at launch. Set once during `PuzzleHouseAppEntry.init`.
@@ -68,7 +70,10 @@ public final class HouseholdStore {
     public private(set) var recentlyDeletedResult: PuzzleResult?
     public var preferences: UserPreferences
 
-    /// How many days of history to keep loaded for streak math.
+    /// How many days of history to keep in the rolling `recentResults` window —
+    /// the data behind today's leaderboard, the weekly recap, notification
+    /// timing, and active-member detection. Streaks read the all-time archive
+    /// (`allResults`) instead, so this window no longer caps streak length.
     public static let streakWindowDays = 14
 
     private let service: any CloudKitServicing
@@ -123,17 +128,24 @@ public final class HouseholdStore {
         CombinedScore.leaderboard(todayResults, day: today)
     }
 
+    /// All-time consecutive-day house streak. Computed from `allResults` (the
+    /// local archive), not the 14-day `recentResults` window, so it counts the
+    /// household's full run since day one rather than capping at ~14. The
+    /// "active member" vacation tolerance still uses a 14-day recency cutoff
+    /// internally, so the longer history doesn't change who counts as active.
     public var houseStreak: Int {
         StreakCalculator.houseStreak(
-            results: recentResults,
+            results: allResults,
             memberUserIDs: members.map(\.userID),
             today: today
         )
     }
 
+    /// All-time per-game streak for a member — read from `allResults` so it isn't
+    /// truncated by the rolling window.
     public func gameStreak(userID: String, gameID: String) -> Int {
         StreakCalculator.gameStreak(
-            results: recentResults,
+            results: allResults,
             gameID: gameID,
             userID: userID,
             today: today
@@ -725,6 +737,11 @@ public final class HouseholdStore {
 
     public func deleteResult(_ result: PuzzleResult) async throws {
         guard let householdID = selectedHouseholdID else { return }
+        // Defense in depth: the shared CloudKit zone grants every participant
+        // write access to every record, so authorship is enforced here (matching
+        // the author-only UI gate) rather than relying on the platform — you can
+        // only delete results you submitted.
+        guard result.authorUserID == currentUserID else { return }
         try await service.deleteResult(result.id, in: householdID)
         todayResults.removeAll { $0.id == result.id }
         recentResults.removeAll { $0.id == result.id }
@@ -752,6 +769,10 @@ public final class HouseholdStore {
 
     public func react(to resultID: PuzzleResult.ID, emoji: String) async throws {
         guard let householdID = selectedHouseholdID, let uid = currentUserID else { return }
+        // Only persist reactions from the curated set the picker offers, so the
+        // shared zone can't accumulate arbitrary or oversized strings that every
+        // other member would then render.
+        guard ReactionPicker.quickReactions.contains(emoji) else { return }
         try await service.react(to: resultID, in: householdID, emoji: emoji)
         // Optimistic local update: replace any existing reaction by the same
         // user on the same result so the UI reflects "one reaction per
@@ -920,7 +941,7 @@ public final class HouseholdStore {
             if myToday.contains(key) { continue }
             let dedupeKey = "solved-before-you|\(householdID)|\(key)|\(result.authorUserID)"
             if recentlyFired(dedupeKey) { continue }
-            let body = "\(displayName(for: result.authorUserID)) just submitted \(Game.known(by: result.gameID)?.displayName ?? result.gameID) — your turn."
+            let body = "\(displayName(for: result.authorUserID).prefix(50)) just submitted \(Game.known(by: result.gameID)?.displayName ?? result.gameID) — your turn."
             await notifications.scheduleOneShot(
                 identifier: dedupeKey,
                 title: "Solved before you",
@@ -947,7 +968,7 @@ public final class HouseholdStore {
         guard let champion = leaderboard.first else { return }
         let dedupeKey = "champion|\(householdID)|\(today.isoString)"
         if recentlyFired(dedupeKey) { return }
-        let body = "🏆 \(displayName(for: champion.userID)) takes the crown — everyone's played."
+        let body = "🏆 \(displayName(for: champion.userID).prefix(50)) takes the crown — everyone's played."
         await notifications.scheduleOneShot(
             identifier: dedupeKey,
             title: "Today's house champion",
@@ -1005,6 +1026,9 @@ public final class HouseholdStore {
         guard let uid = currentUserID,
               let existing = members.first(where: { $0.userID == uid })
         else { return }
+        // Bound the name at the write boundary so it can't bloat the shared
+        // record or overflow notification bodies and roster rows for everyone.
+        let displayName = String(displayName.prefix(50))
         var updated = existing
         updated.displayName = displayName
         updated.avatarEmoji = avatarEmoji

@@ -52,6 +52,38 @@ final class AllResultsArchiveTests: XCTestCase {
         XCTAssertTrue(store.allResults.contains { $0.puzzleNumber == 70 })
     }
 
+    func testStreaksCountBeyondRecentWindow() async {
+        // A 20-day unbroken run — longer than the 14-day rolling window. Streaks
+        // read the all-time archive, so the full run is counted rather than
+        // capping at the window length (the old "15 house streak" bug, where the
+        // 14-days-back-inclusive window held exactly 15 days).
+        let todayDay = PuzzleDay(year: 2026, month: 5, day: 19)
+        var byDay: [PuzzleDay: [PuzzleResult]] = [:]
+        for offset in 0..<20 {
+            let day = todayDay.advanced(by: -offset)
+            byDay[day] = [result(2000 + offset, day: day)]
+        }
+        let service = FakeCloudKitService(
+            households: [household()],
+            members: ["h1": [Membership(householdID: "h1", userID: "me", displayName: "Me", role: .owner)]],
+            resultsByDay: ["h1": byDay]
+        )
+        let store = HouseholdStore(
+            service: service,
+            notifications: FakeNotificationService(),
+            archiveStore: tmpArchive(),
+            now: { HouseholdStoreTests.fixedNow() }
+        )
+        await store.bootstrap()
+
+        // The rolling window still holds only its ~2 weeks (the old streak cap)…
+        XCTAssertEqual(store.recentResults.count, 15)
+        // …but the all-time archive has the full run, and the streaks use it.
+        XCTAssertEqual(store.allResults.count, 20)
+        XCTAssertEqual(store.gameStreak(userID: "me", gameID: "wordle"), 20)
+        XCTAssertEqual(store.houseStreak, 20)
+    }
+
     func testArchivePersistsAcrossStoresWithoutRefetch() async {
         let archive = tmpArchive()
         let todayDay = PuzzleDay(year: 2026, month: 5, day: 19)

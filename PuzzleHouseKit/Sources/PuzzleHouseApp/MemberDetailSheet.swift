@@ -4,8 +4,8 @@ import PuzzleParsers
 import PuzzleScoring
 import PuzzleUI
 
-/// Tap a member's row in the leaderboard or stats to see their results today
-/// + per-game streaks + championships this week.
+/// Tap a member's row in the leaderboard or stats to see their results today,
+/// this week's snapshot, all-time records, and all-time per-game streaks.
 public struct MemberDetailSheet: View {
     @Bindable var store: HouseholdStore
     let userID: String
@@ -154,11 +154,14 @@ public struct MemberDetailSheet: View {
     }
 
     private func weeklyCard(_ m: WeeklyStats.PerMember) -> some View {
-        HStack(spacing: 12) {
-            stat("Days", String(m.daysPlayed))
-            stat("🏆", String(m.championships))
-            stat("✓", String(m.totalSolved))
-            stat("🔥 best", String(m.longestStreak))
+        VStack(alignment: .leading, spacing: 8) {
+            Text("This week").font(.subheadline).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                stat("Days", String(m.daysPlayed))
+                stat("🏆", String(m.championships))
+                stat("✓", String(m.totalSolved))
+                stat("🔥 best", String(m.longestStreak))
+            }
         }
     }
 

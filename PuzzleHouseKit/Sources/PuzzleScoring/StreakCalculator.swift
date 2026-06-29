@@ -47,15 +47,15 @@ public enum StreakCalculator {
         memberUserIDs: [String],
         today: PuzzleDay
     ) -> Set<String> {
+        // Collect everyone who played inside the recency window in a single pass,
+        // then intersect with the roster — O(results) regardless of member count.
+        // (Streaks now run over the all-time archive, so the old per-member
+        // `contains` scan was O(members × all-time-results).)
         let cutoff = today.advanced(by: -activeWindowDays)
-        var active: Set<String> = []
-        for uid in memberUserIDs {
-            let hasRecent = results.contains {
-                $0.authorUserID == uid && $0.puzzleDay > cutoff
-            }
-            if hasRecent { active.insert(uid) }
-        }
-        return active
+        let recentAuthors = Set(
+            results.lazy.filter { $0.puzzleDay > cutoff }.map(\.authorUserID)
+        )
+        return Set(memberUserIDs.filter(recentAuthors.contains))
     }
 
     private static func countBackwards(

@@ -104,13 +104,17 @@ public enum AchievementEngine {
         trackedGames: [String] = Game.known.map(\.id)
     ) -> AchievementContext {
         let mine = results.filter { $0.authorUserID == userID }
+        let myGames = Set(mine.map(\.gameID))
 
-        let bestCurrentStreak = Set(mine.map(\.gameID))
-            .map { StreakCalculator.gameStreak(results: results, gameID: $0, userID: userID, today: today) }
+        // `gameStreak` re-filters by user internally; passing the already-scoped
+        // `mine` slice (not the full household `results`) keeps each streak scan
+        // O(mine) instead of O(all-time-results) without changing the result.
+        let bestCurrentStreak = myGames
+            .map { StreakCalculator.gameStreak(results: mine, gameID: $0, userID: userID, today: today) }
             .max() ?? 0
 
         let totalSolved = mine.filter { $0.rawScore.solved }.count
-        let distinctGames = Set(mine.map(\.gameID)).count
+        let distinctGames = myGames.count
         let myByDay = Dictionary(grouping: mine, by: \.puzzleDay)
         let maxGamesInADay = myByDay.values.map { Set($0.map(\.gameID)).count }.max() ?? 0
         let perfectDays = myByDay.values.filter { day in
