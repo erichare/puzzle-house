@@ -3,6 +3,35 @@
 All notable changes to Puzzle House are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.2]
+
+### Changed
+- **Streaks and highlights are now all-time.** The house streak and per-game
+  streaks count the household's full run since day one instead of capping at the
+  ~2-week rolling window (the old "15 house streak"). The Stats tab's
+  "Highlights" — most-played game, reigning champion, longest current streak,
+  sweep days, puzzles solved — are computed over your complete history too. Both
+  read the local all-time archive that already powers History, charts,
+  achievements, and profiles, so there's no extra fetch. The Stats tab now
+  separates an explicit **This week** section (the weekly leaderboard and recap)
+  from the **All-time** section, and active-member detection still uses a 14-day
+  recency window so one person's vacation doesn't break the house streak.
+
+### Performance
+- Made the now-all-time streak math cheap as history grows: active-member
+  detection is a single pass over results instead of one scan per member, and
+  per-game streak scans in the achievement engine run over the per-member slice
+  rather than the whole household. Today's house-streak badge is computed once
+  per render instead of twice. All behavior-preserving.
+
+### Security
+- Hardened the shared-zone trust boundary (members can write to each other's
+  data): reactions are validated against the curated picker set before syncing,
+  result deletion now enforces author-only at the API layer (not just in the UI),
+  member display names are length-capped where they're saved and where they
+  appear in notifications, and the offline-queue filename is sanitized against
+  path traversal. No behavior change for normal use.
+
 ## [0.5.1]
 
 ### Fixed

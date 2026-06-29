@@ -15,9 +15,11 @@ public struct StatsHighlight: Sendable, Equatable, Hashable, Identifiable {
     }
 }
 
-/// Derives a handful of "did you know?" factoids from the rolling 14-day
-/// window. Each highlight is independent — if its source data is missing,
-/// it's just skipped, so the section gracefully shrinks for new households.
+/// Derives a handful of "did you know?" factoids about the household. By
+/// default these are all-time (`windowDays: nil`); pass a window to scope them
+/// to the last N days. Each highlight is independent — if its source data is
+/// missing, it's just skipped, so the section gracefully shrinks for new
+/// households.
 public enum StatsHighlights {
 
     public static func compute(
@@ -25,11 +27,19 @@ public enum StatsHighlights {
         memberDisplayName: @escaping (String) -> String,
         memberAvatar: @escaping (String) -> String,
         today: PuzzleDay,
-        windowDays: Int = 14
+        windowDays: Int? = nil
     ) -> [StatsHighlight] {
-        let earliest = today.advanced(by: -(windowDays - 1))
-        let window = results.filter { $0.puzzleDay >= earliest && $0.puzzleDay <= today }
+        let window: [PuzzleResult]
+        if let windowDays {
+            let earliest = today.advanced(by: -(windowDays - 1))
+            window = results.filter { $0.puzzleDay >= earliest && $0.puzzleDay <= today }
+        } else {
+            window = results
+        }
         guard !window.isEmpty else { return [] }
+
+        // Suffix that scopes each factoid's copy to its time span.
+        let scope = windowDays.map { "in the last \($0) days" } ?? "all-time"
 
         var out: [StatsHighlight] = []
 
@@ -41,7 +51,7 @@ public enum StatsHighlights {
             out.append(StatsHighlight(
                 id: "most-played",
                 title: "Most-played game",
-                detail: "\(emoji) \(name) — \(top.value) plays this fortnight",
+                detail: "\(emoji) \(name) — \(top.value) plays \(scope)",
                 glyph: "chart.bar.fill"
             ))
         }
@@ -139,7 +149,7 @@ public enum StatsHighlights {
         out.append(StatsHighlight(
             id: "volume",
             title: "Household puzzles solved",
-            detail: "\(solved) in the last \(windowDays) day\(windowDays == 1 ? "" : "s")",
+            detail: "\(solved) \(scope)",
             glyph: "checkmark.circle.fill"
         ))
 

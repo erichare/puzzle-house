@@ -251,6 +251,49 @@ final class HouseholdStoreTests: XCTestCase {
         XCTAssertEqual(cloudRemaining.count, 0)
     }
 
+    func testReactIgnoresUncuratedEmoji() async throws {
+        let service = FakeCloudKitService(
+            households: [household("h1")],
+            members: ["h1": [Membership(householdID: "h1", userID: "me", displayName: "Me", role: .owner)]]
+        )
+        let store = HouseholdStore(service: service, notifications: FakeNotificationService(), now: { HouseholdStoreTests.fixedNow() })
+        await store.bootstrap()
+        // An emoji that isn't in the curated picker set must not be persisted.
+        try await store.react(to: "result-1", emoji: "💩")
+        XCTAssertNil(store.myReaction(for: "result-1"))
+        XCTAssertEqual(store.reactions(for: "result-1").count, 0)
+    }
+
+    func testDeleteIgnoresAnotherMembersResult() async throws {
+        let service = FakeCloudKitService(
+            households: [household("h1")],
+            members: [
+                "h1": [
+                    Membership(householdID: "h1", userID: "me", displayName: "Me", role: .owner),
+                    Membership(householdID: "h1", userID: "mom", displayName: "Mom"),
+                ],
+            ]
+        )
+        let store = HouseholdStore(service: service, notifications: FakeNotificationService(), now: { HouseholdStoreTests.fixedNow() })
+        await store.bootstrap()
+
+        let momsResult = PuzzleResult(
+            householdID: "h1", authorUserID: "mom",
+            gameID: "wordle", puzzleNumber: 1247, puzzleDay: store.today,
+            rawScore: .guesses(used: 3, outOf: 6, solved: true), rawPayload: ""
+        )
+        try await service.submit(momsResult)
+        await store.refresh()
+        XCTAssertEqual(store.todayResults.count, 1)
+
+        // I can't delete a result I didn't author — the call is a no-op locally
+        // and never reaches CloudKit.
+        try await store.deleteResult(momsResult)
+        XCTAssertEqual(store.todayResults.count, 1)
+        let cloudRemaining = try await service.results(in: "h1", on: store.today)
+        XCTAssertEqual(cloudRemaining.count, 1)
+    }
+
     func testSpoilerMapHidesUntilSubmit() async throws {
         let service = FakeCloudKitService(
             households: [household("h1")],

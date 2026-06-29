@@ -20,10 +20,20 @@ public final class OfflineWriteQueue: @unchecked Sendable {
         decoder.dateDecodingStrategy = .millisecondsSince1970
     }
 
+    /// Map a record ID to a path-safe filename stem. In practice `PuzzleResult`
+    /// IDs are already constrained to `[A-Za-z0-9_.-]` by `deterministicID`, so
+    /// this is a no-op for real data — but it guarantees a JSON-decoded ID (e.g.
+    /// from a restored backup) can never form a `..`/`/` path component that
+    /// escapes the queue directory.
+    private static func safeStem(_ id: PuzzleResult.ID) -> String {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-."))
+        return String(id.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" })
+    }
+
     @discardableResult
     public func enqueue(_ result: PuzzleResult) throws -> URL {
         lock.lock(); defer { lock.unlock() }
-        let url = directory.appendingPathComponent("\(result.id).json")
+        let url = directory.appendingPathComponent("\(Self.safeStem(result.id)).json")
         let data = try encoder.encode(result)
         try data.write(to: url, options: .atomic)
         return url
@@ -46,7 +56,7 @@ public final class OfflineWriteQueue: @unchecked Sendable {
 
     public func remove(_ id: PuzzleResult.ID) {
         lock.lock(); defer { lock.unlock() }
-        try? FileManager.default.removeItem(at: directory.appendingPathComponent("\(id).json"))
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent("\(Self.safeStem(id)).json"))
     }
 
     public func count() throws -> Int {

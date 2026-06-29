@@ -81,8 +81,9 @@ public struct TodayView: View {
             }
             .buttonStyle(.plain)
             Spacer()
-            if store.houseStreak > 0 {
-                StreakBadge(count: store.houseStreak, label: "house streak")
+            let streak = store.houseStreak
+            if streak > 0 {
+                StreakBadge(count: streak, label: "house streak")
             }
         }
     }

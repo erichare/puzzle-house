@@ -23,10 +23,14 @@ public struct StatsView: View {
             )
             VStack(alignment: .leading, spacing: 16) {
                 summaryCards(stats: stats)
+
+                sectionHeader("This week")
+                memberTable(stats: stats)
                 RecapShareButton(store: store)
+
+                sectionHeader("All-time")
                 highlightsSection
                 GameBreakdownSection(store: store)
-                memberTable(stats: stats)
                 if let uid = store.currentUserID {
                     TrophyShelfView(items: store.achievements(for: uid))
                         .puzzleCard()
@@ -42,17 +46,23 @@ public struct StatsView: View {
         )) { picked in
             MemberDetailSheet(store: store, userID: picked.id)
         }
-        .paneNavigation(title: "This week")
+        .paneNavigation(title: "Stats")
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.title3.bold())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 4)
     }
 
     @ViewBuilder
     private var highlightsSection: some View {
         let highlights = StatsHighlights.compute(
-            results: store.recentResults,
+            results: store.allResults,
             memberDisplayName: { store.displayName(for: $0) },
             memberAvatar: { store.avatarEmoji(for: $0) },
-            today: store.today,
-            windowDays: 14
+            today: store.today
         )
         if !highlights.isEmpty {
             VStack(alignment: .leading, spacing: 10) {

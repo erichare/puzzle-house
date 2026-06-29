@@ -65,6 +65,40 @@ final class StatsHighlightsTests: XCTestCase {
         XCTAssertTrue(streak!.detail.contains("4"))
     }
 
+    func testAllTimeDefaultIsNotCappedByAWindow() {
+        // A 20-day streak — far longer than the old 14-day window. Computing
+        // all-time (the new default) reports the full streak and labels copy
+        // "all-time" rather than scoping it to a fortnight.
+        let results = (0..<20).map { result(uid: "me", gameID: "wordle", days: $0) }
+        let highlights = StatsHighlights.compute(
+            results: results,
+            memberDisplayName: { _ in "Me" },
+            memberAvatar: { _ in "🧑" },
+            today: today
+        )
+        let streak = highlights.first { $0.id == "streak" }
+        XCTAssertNotNil(streak)
+        XCTAssertTrue(streak!.detail.contains("20"))
+        let volume = highlights.first { $0.id == "volume" }
+        XCTAssertTrue(volume!.detail.contains("all-time"))
+    }
+
+    func testWindowedModeStillScopesToWindow() {
+        let results = (0..<20).map { result(uid: "me", gameID: "wordle", days: $0) }
+        let highlights = StatsHighlights.compute(
+            results: results,
+            memberDisplayName: { _ in "Me" },
+            memberAvatar: { _ in "🧑" },
+            today: today,
+            windowDays: 7
+        )
+        // A 7-day window can't surface a streak longer than 7.
+        let streak = highlights.first { $0.id == "streak" }
+        XCTAssertEqual(streak?.detail.contains("7"), true)
+        let volume = highlights.first { $0.id == "volume" }
+        XCTAssertTrue(volume!.detail.contains("last 7 days"))
+    }
+
     func testVolumeAlwaysAppearsWithAnyResult() {
         let results = [result(uid: "me", gameID: "wordle")]
         let highlights = StatsHighlights.compute(
