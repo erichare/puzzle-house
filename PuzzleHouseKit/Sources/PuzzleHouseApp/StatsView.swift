@@ -39,6 +39,7 @@ public struct StatsView: View {
             .padding()
             .macReadableWidth()
         }
+        .background(PuzzleBackground().ignoresSafeArea())
         .refreshable { await store.refresh() }
         .sheet(item: Binding(
             get: { openMember.map(MemberID.init) },
@@ -65,32 +66,36 @@ public struct StatsView: View {
             today: store.today
         )
         if !highlights.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text("Highlights")
-                    .font(.headline)
-                ForEach(highlights) { h in
-                    HStack(alignment: .top, spacing: 14) {
+                    .font(PuzzleFont.sectionHeader)
+                    .padding(.bottom, PuzzleSpacing.m)
+                ForEach(Array(highlights.enumerated()), id: \.element.id) { index, h in
+                    if index > 0 {
+                        Divider()
+                            .padding(.vertical, PuzzleSpacing.s)
+                    }
+                    HStack(alignment: .top, spacing: PuzzleSpacing.m) {
                         Image(systemName: h.glyph)
                             .font(.title3)
                             .foregroundStyle(.tint)
                             .frame(width: 28)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(h.title).font(.subheadline).bold()
+                        VStack(alignment: .leading, spacing: PuzzleSpacing.xxs) {
+                            Text(h.title).font(PuzzleFont.cardTitle)
                             Text(h.detail).font(.callout).foregroundStyle(.secondary)
                         }
                         Spacer()
                     }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14))
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .puzzleCard()
         }
     }
 
     @ViewBuilder
     private func summaryCards(stats: WeeklyStats) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: PuzzleSpacing.m) {
             summaryCard("Days", value: "\(stats.totalDaysPlayed)/\(stats.windowDays)")
             summaryCard("Puzzles", value: "\(stats.totalResults)")
             summaryCard("🔥 house", value: "\(store.houseStreak)")
@@ -98,13 +103,12 @@ public struct StatsView: View {
     }
 
     private func summaryCard(_ label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: PuzzleSpacing.xs) {
+            Text(label).font(PuzzleFont.caption).foregroundStyle(.secondary)
             Text(value).font(.title2).fontWeight(.bold).monospacedDigit()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(PuzzleTheme.cardPadding)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: PuzzleTheme.cardCornerRadius))
+        .puzzleCard()
     }
 
     @ViewBuilder
@@ -117,19 +121,20 @@ public struct StatsView: View {
                 Text("✓").frame(width: 40, alignment: .trailing)
                 Text("🔥").frame(width: 40, alignment: .trailing)
             }
-            .font(.caption).foregroundStyle(.secondary)
-            .padding(.horizontal, 12).padding(.vertical, 8)
+            .font(PuzzleFont.caption).foregroundStyle(.secondary)
+            .padding(.bottom, PuzzleSpacing.s)
             ForEach(stats.perMember, id: \.userID) { m in
                 Divider()
                 Button {
                     openMember = m.userID
                 } label: {
                     HStack {
-                        HStack(spacing: 10) {
+                        HStack(spacing: PuzzleSpacing.m) {
                             Avatar(
                                 emoji: store.avatarEmoji(for: m.userID),
                                 displayName: store.displayName(for: m.userID),
-                                size: 28
+                                size: 28,
+                                photoData: store.avatarPhotoData(for: m.userID)
                             )
                             Text(store.displayName(for: m.userID))
                                 .foregroundStyle(.primary)
@@ -140,11 +145,12 @@ public struct StatsView: View {
                         Text("\(m.totalSolved)").monospacedDigit().frame(width: 40, alignment: .trailing)
                         Text("\(m.longestStreak)").monospacedDigit().frame(width: 40, alignment: .trailing)
                     }
+                    .padding(.vertical, PuzzleSpacing.s)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .padding(.horizontal, 12).padding(.vertical, 10)
             }
         }
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: PuzzleTheme.cardCornerRadius))
+        .puzzleCard()
     }
 }

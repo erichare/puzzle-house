@@ -57,6 +57,34 @@ public struct ActivityDay: Sendable, Equatable, Identifiable {
     }
 }
 
+/// One cell in the Sun–Sat activity calendar heatmap.
+public struct ActivityCalendarCell: Sendable, Equatable, Identifiable {
+    public let day: PuzzleDay
+    public let gamesPlayed: Int
+    public let intensity: Int
+    public let isFuture: Bool
+
+    public var id: Int64 { day.epoch }
+
+    public init(day: PuzzleDay, gamesPlayed: Int, intensity: Int, isFuture: Bool) {
+        self.day = day
+        self.gamesPlayed = gamesPlayed
+        self.intensity = intensity
+        self.isFuture = isFuture
+    }
+}
+
+/// One Sun–Sat week row in the activity calendar heatmap.
+public struct ActivityCalendarWeek: Sendable, Equatable, Identifiable {
+    public let days: [ActivityCalendarCell]
+
+    public var id: Int64 { days.first?.id ?? 0 }
+
+    public init(days: [ActivityCalendarCell]) {
+        self.days = days
+    }
+}
+
 /// Pure all-time profile derivations (records, head-to-head, activity timeline).
 /// SwiftUI-free and testable, like the rest of `PuzzleScoring`.
 public enum MemberProfileStats {
@@ -125,6 +153,43 @@ public enum MemberProfileStats {
         return (0..<days).reversed().map { offset in
             let day = today.advanced(by: -offset)
             return ActivityDay(day: day, gamesPlayed: countsByDay[day] ?? 0)
+        }
+    }
+
+    /// Calendar-aligned Sun–Sat grid of activity for the last `weeks` weeks
+    /// ending on the Saturday of `today`'s week in `timeZone`.
+    public static func activityCalendar(
+        results: [PuzzleResult],
+        userID: String,
+        today: PuzzleDay,
+        timeZone: TimeZone,
+        weeks: Int = 4
+    ) -> [ActivityCalendarWeek] {
+        guard weeks > 0 else { return [] }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let weekday = calendar.component(.weekday, from: today.startOfDay(in: timeZone)) // Sun = 1, Sat = 7
+        let finalSaturday = today.advanced(by: 7 - weekday)
+        let startSunday = finalSaturday.advanced(by: -(weeks * 7 - 1))
+
+        let mine = results.filter { $0.authorUserID == userID }
+        let countsByDay = Dictionary(grouping: mine, by: \.puzzleDay)
+            .mapValues { Set($0.map(\.gameID)).count }
+
+        return (0..<weeks).map { weekIndex in
+            let days = (0..<7).map { dayIndex in
+                let day = startSunday.advanced(by: weekIndex * 7 + dayIndex)
+                let isFuture = day > today
+                let played = isFuture ? 0 : (countsByDay[day] ?? 0)
+                let intensity = isFuture ? 0 : min(played, 3)
+                return ActivityCalendarCell(
+                    day: day,
+                    gamesPlayed: played,
+                    intensity: intensity,
+                    isFuture: isFuture
+                )
+            }
+            return ActivityCalendarWeek(days: days)
         }
     }
 }

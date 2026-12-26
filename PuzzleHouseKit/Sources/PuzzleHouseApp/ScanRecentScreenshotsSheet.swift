@@ -5,6 +5,7 @@ import UIKit
 #endif
 import PuzzleCore
 import PuzzleParsers
+import PuzzleUI
 import PuzzleVision
 
 /// Pulls the user's most recent screenshots from the Photos library, runs OCR
@@ -111,8 +112,7 @@ public struct ScanRecentScreenshotsSheet: View {
             }
             Spacer()
         }
-        .padding(12)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
+        .puzzleCard()
     }
 
     private func submit(_ c: Candidate) async {
