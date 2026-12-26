@@ -49,7 +49,7 @@ public struct CelebrationOverlay: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 Button("Nice!") { onDismiss() }
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.borderedProminent)
                     .controlSize(.large)
             }
             .padding(PuzzleSpacing.xxl)

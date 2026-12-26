@@ -28,14 +28,17 @@ private struct PuzzleCardModifier: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
-            .background(surfaceFill, in: shape)
+            .background {
+                shape
+                    .fill(surfaceFill)
+                    .shadow(
+                        color: colorScheme == .dark ? .clear : Color.black.opacity(0.05),
+                        radius: colorScheme == .dark ? 0 : 8,
+                        x: 0,
+                        y: colorScheme == .dark ? 0 : 2
+                    )
+            }
             .overlay(shape.strokeBorder(borderColor, lineWidth: 0.5))
-            .shadow(
-                color: colorScheme == .dark ? .clear : Color.black.opacity(0.05),
-                radius: colorScheme == .dark ? 0 : 8,
-                x: 0,
-                y: colorScheme == .dark ? 0 : 2
-            )
     }
 
     private var surfaceFill: Color {
