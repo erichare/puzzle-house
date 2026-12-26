@@ -44,13 +44,11 @@ public struct TodayView: View {
 
     private var scrollBody: some View {
         ScrollView {
-            GlassEffectContainer(spacing: 20) {
-                VStack(alignment: .leading, spacing: 20) {
-                    header
-                    ChecklistSection(store: store) { openMember = $0 }
-                    leaderboard
-                    resultCards
-                }
+            VStack(alignment: .leading, spacing: PuzzleSpacing.xl) {
+                header
+                ChecklistSection(store: store) { openMember = $0 }
+                leaderboard
+                resultCards
             }
             .padding()
             .macReadableWidth()
@@ -127,19 +125,25 @@ public struct TodayView: View {
 
     @ViewBuilder
     private func leaderboardRow(idx: Int, score: PlayerDailyScore) -> some View {
-        HStack(spacing: 12) {
+        let isLeader = idx == 0
+        HStack(spacing: PuzzleSpacing.m) {
             Text("\(idx + 1)")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(idx == 0 ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .frame(width: 16)
+                .font(PuzzleFont.captionStrong.monospacedDigit())
+                .foregroundStyle(isLeader ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                .frame(width: 22, height: 22)
+                .background(
+                    isLeader ? Color.accentColor.opacity(0.14) : Color.clear,
+                    in: Circle()
+                )
             Avatar(
                 emoji: store.avatarEmoji(for: score.userID),
                 displayName: store.displayName(for: score.userID),
                 size: 32,
                 photoData: store.avatarPhotoData(for: score.userID)
             )
-            VStack(alignment: .leading, spacing: 2) {
-                Text(store.displayName(for: score.userID)).font(.body)
+            VStack(alignment: .leading, spacing: PuzzleSpacing.xxs) {
+                Text(store.displayName(for: score.userID))
+                    .font(isLeader ? PuzzleFont.cardTitle : .body)
                 if let topGame = score.perGame.keys.first {
                     let s = store.gameStreak(userID: score.userID, gameID: topGame)
                     if s > 0 {
@@ -151,21 +155,22 @@ public struct TodayView: View {
             }
             Spacer()
             Text(String(format: "%+.2f", score.combined))
-                .font(.body.monospacedDigit().weight(.semibold))
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
+                .font(PuzzleFont.metricValue)
+                .foregroundStyle(isLeader ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                .padding(.horizontal, PuzzleSpacing.m)
+                .padding(.vertical, PuzzleSpacing.xs)
                 .background(
-                    (idx == 0 ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.12)),
+                    isLeader ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.10),
                     in: Capsule()
                 )
                 .overlay(
                     Capsule().strokeBorder(
-                        idx == 0 ? Color.accentColor.opacity(0.45) : Color.clear,
+                        isLeader ? Color.accentColor.opacity(0.35) : Color.clear,
                         lineWidth: 0.5
                     )
                 )
         }
+        .padding(.vertical, PuzzleSpacing.xxs)
     }
 
     @ViewBuilder
@@ -194,6 +199,7 @@ public struct TodayView: View {
                             result: result,
                             authorName: store.displayName(for: result.authorUserID),
                             authorEmoji: store.avatarEmoji(for: result.authorUserID),
+                            authorPhotoData: store.avatarPhotoData(for: result.authorUserID),
                             gameDisplayName: game?.displayName ?? result.gameID,
                             gameEmoji: game?.emoji ?? "🧩",
                             accentColor: game?.color ?? .accentColor,
@@ -222,7 +228,7 @@ public struct TodayView: View {
             title: "No results yet",
             message: "Tap + to paste or share a puzzle."
         )
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: PuzzleTheme.cardCornerRadius))
+        .puzzleCard()
     }
 }
 

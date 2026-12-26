@@ -5,6 +5,7 @@ public struct ResultCard: View {
     public let result: PuzzleResult
     public let authorName: String
     public let authorEmoji: String
+    public let authorPhotoData: Data?
     public let gameDisplayName: String
     public let gameEmoji: String
     public let accentColor: Color
@@ -18,6 +19,7 @@ public struct ResultCard: View {
         result: PuzzleResult,
         authorName: String,
         authorEmoji: String,
+        authorPhotoData: Data? = nil,
         gameDisplayName: String,
         gameEmoji: String,
         accentColor: Color = .accentColor,
@@ -27,6 +29,7 @@ public struct ResultCard: View {
         self.result = result
         self.authorName = authorName
         self.authorEmoji = authorEmoji
+        self.authorPhotoData = authorPhotoData
         self.gameDisplayName = gameDisplayName
         self.gameEmoji = gameEmoji
         self.accentColor = accentColor
@@ -35,81 +38,80 @@ public struct ResultCard: View {
     }
 
     public var body: some View {
-        HStack(spacing: 0) {
-            // Game-colored accent stripe on the leading edge.
-            Rectangle()
-                .fill(accentColor)
-                .frame(width: 6)
-            VStack(alignment: .leading, spacing: 12) {
-                header
-                GridReveal(gridData: result.gridData, isHidden: hideGrid)
-                if !hideGrid {
-                    footer
-                }
+        VStack(alignment: .leading, spacing: PuzzleSpacing.m) {
+            header
+            GridReveal(gridData: result.gridData, isHidden: hideGrid)
+            if !hideGrid {
+                footer
             }
-            .padding(PuzzleTheme.cardPadding)
         }
-        .glassEffect(
-            .regular,
-            in: RoundedRectangle(cornerRadius: PuzzleTheme.cardCornerRadius)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: PuzzleTheme.cardCornerRadius)
-                .strokeBorder(accentColor.opacity(0.22), lineWidth: 0.5)
-        )
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .puzzleCard()
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            Avatar(emoji: authorEmoji, displayName: authorName)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(authorName).font(.headline)
-                HStack(spacing: 4) {
+        HStack(spacing: PuzzleSpacing.m) {
+            Avatar(emoji: authorEmoji, displayName: authorName, photoData: authorPhotoData)
+            VStack(alignment: .leading, spacing: PuzzleSpacing.xs) {
+                Text(authorName)
+                    .font(PuzzleFont.cardTitle)
+                HStack(spacing: PuzzleSpacing.xs) {
                     Text(gameEmoji)
                     Text(gameDisplayName)
-                        .fontWeight(.medium)
                         .foregroundStyle(.primary)
                     Text("#\(result.puzzleNumber)")
                         .foregroundStyle(.secondary)
+                        .monospacedDigit()
                 }
-                .font(.subheadline)
+                .font(PuzzleFont.captionStrong)
+                .padding(.horizontal, PuzzleSpacing.s)
+                .padding(.vertical, 3)
+                .background(accentColor.opacity(0.14), in: Capsule())
+                .overlay(
+                    Capsule().strokeBorder(accentColor.opacity(0.32), lineWidth: 0.5)
+                )
             }
-            Spacer()
+            Spacer(minLength: PuzzleSpacing.s)
             if hideGrid {
-                Image(systemName: "lock.fill").foregroundStyle(.secondary)
+                Image(systemName: "lock.fill")
+                    .foregroundStyle(.secondary)
             }
         }
     }
 
     private var footer: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: PuzzleSpacing.s) {
             Text(scoreSummary)
-                .font(.callout).fontWeight(.semibold)
+                .font(PuzzleFont.metricValue)
                 .foregroundStyle(.primary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(accentColor.opacity(0.22), in: Capsule())
+                .padding(.horizontal, PuzzleSpacing.m)
+                .padding(.vertical, PuzzleSpacing.xs)
+                .background(accentColor.opacity(0.16), in: Capsule())
                 .overlay(
-                    Capsule().strokeBorder(accentColor.opacity(0.55), lineWidth: 0.5)
+                    Capsule().strokeBorder(accentColor.opacity(0.38), lineWidth: 0.5)
                 )
             if !reactionSummary.isEmpty {
-                HStack(spacing: 2) {
+                HStack(spacing: PuzzleSpacing.xxs) {
                     ForEach(reactionSummary.prefix(3), id: \.emoji) { pair in
                         Text(pair.emoji)
                     }
                     Text("\(totalReactions)")
-                        .font(.caption2.weight(.semibold))
+                        .font(PuzzleFont.captionStrong)
                         .foregroundStyle(.secondary)
+                        .monospacedDigit()
                         .contentTransition(.numericText())
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+                .padding(.horizontal, PuzzleSpacing.s)
+                .padding(.vertical, PuzzleSpacing.xs)
                 .background(Color.secondary.opacity(0.10), in: Capsule())
+                .overlay(
+                    Capsule().strokeBorder(Color.secondary.opacity(0.18), lineWidth: 0.5)
+                )
                 .animation(reduceMotion ? nil : .snappy, value: totalReactions)
             }
             Spacer()
             Text(result.submittedAt, style: .time)
-                .font(.caption)
+                .font(PuzzleFont.caption)
                 .foregroundStyle(.secondary)
         }
     }
