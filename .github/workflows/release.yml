@@ -1,7 +1,8 @@
 name: Release
 
-# Tag-driven release pipeline for Puzzle House. Push `v0.4.1` (etc.) and
-# this workflow:
+# Tag-driven release pipeline for Puzzle House. Push `v0.4.1` (etc.), let the
+# bi-monthly schedule fire, or run workflow_dispatch (with an optional tag) to
+# refresh TestFlight before Apple's 90-day build expiry. This workflow:
 #   1. Bumps CURRENT_PROJECT_VERSION to the GitHub run number (App Store
 #      Connect rejects duplicate build numbers, so this gives us a
 #      monotonically-increasing integer without committing back).
@@ -39,11 +40,18 @@ name: Release
 on:
   push:
     tags: ['v*']
+  schedule:
+    # TestFlight builds expire 90 days after upload. Re-upload the latest v*
+    # tag every ~60 days (1st of Feb, Apr, Jun, Aug, Oct, Dec at 12:00 UTC)
+    # so iOS and macOS TestFlight builds stay fresh with ~30 days of buffer.
+    # Note: GitHub auto-disables scheduled workflows on public repos after
+    # 60 days of repository inactivity.
+    - cron: '0 12 1 2,4,6,8,10,12 *'
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag name to release (e.g. v0.4.1)"
-        required: true
+        description: "Tag name to release (e.g. v0.5.2); leave blank for latest v* tag"
+        required: false
 
 permissions:
   contents: write
@@ -69,12 +77,29 @@ jobs:
     steps:
       - name: Resolve tag
         id: tag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "tag=${{ github.event.inputs.tag }}" >> $GITHUB_OUTPUT
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${INPUT_TAG}" ]; then
+            TAG="${INPUT_TAG}"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF#refs/tags/}"
           else
-            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+            TAG=$(
+              git ls-remote --tags --refs --sort=-version:refname \
+                "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+                'refs/tags/v*' \
+                | awk 'NR == 1 { sub(/^refs\/tags\//, "", $2); print $2 }'
+            )
+            if [ -z "${TAG}" ]; then
+              echo "::error::No v* tags found in ${GITHUB_REPOSITORY}" >&2
+              exit 1
+            fi
           fi
+          echo "Resolved tag: ${TAG}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v6
         with:
@@ -166,6 +191,7 @@ jobs:
         run: ./Scripts/build-ios.sh upload
 
       - name: Create GitHub Release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
@@ -190,12 +216,29 @@ jobs:
     steps:
       - name: Resolve tag
         id: tag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "tag=${{ github.event.inputs.tag }}" >> $GITHUB_OUTPUT
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${INPUT_TAG}" ]; then
+            TAG="${INPUT_TAG}"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF#refs/tags/}"
           else
-            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+            TAG=$(
+              git ls-remote --tags --refs --sort=-version:refname \
+                "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+                'refs/tags/v*' \
+                | awk 'NR == 1 { sub(/^refs\/tags\//, "", $2); print $2 }'
+            )
+            if [ -z "${TAG}" ]; then
+              echo "::error::No v* tags found in ${GITHUB_REPOSITORY}" >&2
+              exit 1
+            fi
           fi
+          echo "Resolved tag: ${TAG}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v6
         with:
