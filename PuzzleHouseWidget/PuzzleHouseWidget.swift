@@ -15,7 +15,6 @@ struct TodayLeaderboardWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: SnapshotProvider()) { entry in
             TodayLeaderboardWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Today's House")
         .description("Today's leaderboard from your Puzzle House.")
@@ -72,19 +71,43 @@ struct SnapshotProvider: TimelineProvider {
 
 struct TodayLeaderboardWidgetView: View {
     let entry: LeaderboardEntry
-    @Environment(\.widgetFamily) var family
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        if let snap = entry.snapshot {
-            switch family {
-            case .systemSmall: small(snap)
-            default: medium(snap)
+        Group {
+            if let snap = entry.snapshot {
+                switch family {
+                case .systemSmall: small(snap)
+                default: medium(snap)
+                }
+            } else {
+                ContentUnavailableView(
+                    "Open Puzzle House",
+                    systemImage: "puzzlepiece",
+                    description: Text("Sign in to see today's leaderboard.")
+                )
             }
+        }
+        .containerBackground(for: .widget) {
+            widgetBackground
+        }
+    }
+
+    @ViewBuilder
+    private var widgetBackground: some View {
+        if renderingMode == .accented {
+            Color.clear
         } else {
-            ContentUnavailableView(
-                "Open Puzzle House",
-                systemImage: "puzzlepiece",
-                description: Text("Sign in to see today's leaderboard.")
+            LinearGradient(
+                colors: colorScheme == .dark
+                    ? [Color(red: 0.10, green: 0.07, blue: 0.05),
+                       Color(red: 0.16, green: 0.10, blue: 0.06)]
+                    : [Color(red: 1.00, green: 0.97, blue: 0.93),
+                       Color(red: 1.00, green: 0.91, blue: 0.83)],
+                startPoint: .top,
+                endPoint: .bottom
             )
         }
     }
@@ -95,9 +118,8 @@ struct TodayLeaderboardWidgetView: View {
             header(snap)
             ForEach(Array(snap.entries.prefix(3).enumerated()), id: \.element.userID) { idx, e in
                 HStack(spacing: 6) {
-                    Text("\(idx + 1).").font(.caption.weight(.bold))
-                        .foregroundStyle(idx == 0 ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                    Text(e.avatarEmoji)
+                    rankLabel(idx, suffix: ".", font: .caption)
+                    avatar(e, small: true)
                     Text(e.displayName).font(.caption)
                         .lineLimit(1)
                     Spacer()
@@ -116,11 +138,11 @@ struct TodayLeaderboardWidgetView: View {
             header(snap)
             ForEach(Array(snap.entries.prefix(4).enumerated()), id: \.element.userID) { idx, e in
                 HStack(spacing: 8) {
-                    Text("\(idx + 1)").font(.callout.weight(.bold))
-                        .foregroundStyle(idx == 0 ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    rankLabel(idx, font: .callout)
                         .frame(width: 18)
-                    Text(e.avatarEmoji).font(.title3)
+                    avatar(e, small: false)
                     Text(e.displayName).font(.subheadline)
+                        .lineLimit(1)
                     Spacer()
                     Text("\(e.gamesPlayed)×")
                         .font(.caption2.monospacedDigit())
@@ -135,15 +157,57 @@ struct TodayLeaderboardWidgetView: View {
     }
 
     @ViewBuilder
+    private func rankLabel(_ index: Int, suffix: String = "", font: Font) -> some View {
+        Text("\(index + 1)\(suffix)")
+            .font(font.weight(.bold))
+            .foregroundStyle(index == 0 ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .widgetAccentable(index == 0)
+    }
+
+    @ViewBuilder
+    private func avatar(_ entry: WidgetSnapshot.Entry, small: Bool) -> some View {
+        if renderingMode == .accented {
+            Text(WidgetFormatting.initials(for: entry.displayName))
+                .font(.system(size: small ? 9 : 11, weight: .semibold, design: .rounded))
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+                .frame(width: small ? 18 : 22, height: small ? 18 : 22)
+                .background(Circle().fill(.primary.opacity(0.14)))
+                .overlay(Circle().strokeBorder(.primary.opacity(0.25), lineWidth: 0.5))
+        } else {
+            Text(entry.avatarEmoji)
+                .font(small ? .body : .title3)
+        }
+    }
+
+    @ViewBuilder
     private func header(_ snap: WidgetSnapshot) -> some View {
-        HStack {
-            Text("\(snap.householdIcon) \(snap.householdName)")
+        HStack(spacing: 4) {
+            if renderingMode == .accented {
+                Image(systemName: "house.fill")
+                    .font(.caption.weight(.semibold))
+                    .widgetAccentable()
+            } else {
+                Text(snap.householdIcon)
+                    .font(.caption.weight(.semibold))
+            }
+            Text(snap.householdName)
                 .font(.caption.weight(.semibold))
                 .lineLimit(1)
             Spacer()
             if snap.houseStreak > 0 {
-                Text("🔥\(snap.houseStreak)")
+                if renderingMode == .accented {
+                    HStack(spacing: 2) {
+                        Image(systemName: "flame.fill")
+                            .widgetAccentable()
+                        Text("\(snap.houseStreak)")
+                            .widgetAccentable()
+                    }
                     .font(.caption.weight(.semibold))
+                } else {
+                    Text("🔥\(snap.houseStreak)")
+                        .font(.caption.weight(.semibold))
+                }
             }
         }
     }

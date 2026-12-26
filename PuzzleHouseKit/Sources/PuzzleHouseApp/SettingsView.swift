@@ -16,22 +16,24 @@ public struct SettingsView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            Form {
-                meSection
-                spoilerSection
-                notificationsSection
-                houseSection
-                backupSection
-                diagnosticsSection
-                aboutSection
-            }
-            .navigationTitle("Settings")
-            .alert("Local data cleared", isPresented: $showClearedAlert) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("Removed \(droppedCount) pending submission\(droppedCount == 1 ? "" : "s") from this device. Records already in iCloud are unchanged.")
-            }
+        Form {
+            meSection
+            spoilerSection
+            notificationsSection
+            houseSection
+            backupSection
+            diagnosticsSection
+            aboutSection
+        }
+        .navigationTitle("Settings")
+        #if os(iOS)
+        .scrollContentBackground(.hidden)
+        .background(PuzzleBackground().ignoresSafeArea())
+        #endif
+        .alert("Local data cleared", isPresented: $showClearedAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Removed \(droppedCount) pending submission\(droppedCount == 1 ? "" : "s") from this device. Records already in iCloud are unchanged.")
         }
     }
 
@@ -316,13 +318,11 @@ struct EditMyMembershipSheet: View {
         defer { loadingPhoto = false }
         do {
             guard let raw = try await item.loadTransferable(type: Data.self) else { return }
-            #if canImport(UIKit)
             if let downsampled = AvatarPhotoEncoder.encode(raw) {
                 photoData = downsampled
             } else {
                 error = "Couldn't process that image. Try a different one."
             }
-            #endif
         } catch {
             self.error = String(describing: error)
         }

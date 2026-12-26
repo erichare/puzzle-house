@@ -27,7 +27,7 @@ public struct QuickEntryView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: PuzzleSpacing.m) {
             header
             entryField
             statusLine
@@ -39,7 +39,7 @@ public struct QuickEntryView: View {
             Divider()
             footer
         }
-        .padding(14)
+        .padding(PuzzleSpacing.m)
         .frame(width: 340)
         .onChange(of: text) { _, new in
             let trimmed = new.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -49,16 +49,16 @@ public struct QuickEntryView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: PuzzleSpacing.s) {
             if let household = store.selectedHousehold {
                 Text(household.iconEmoji)
-                Text(household.name).font(.headline).lineLimit(1)
+                Text(household.name).font(PuzzleFont.sectionHeader).lineLimit(1)
             } else {
-                Text("Puzzle House").font(.headline)
+                Text("Puzzle House").font(PuzzleFont.sectionHeader)
             }
             Spacer()
             Text("\(store.todayResults.count) today")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(PuzzleFont.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -67,9 +67,8 @@ public struct QuickEntryView: View {
             .font(.system(.callout, design: .monospaced))
             .scrollContentBackground(.hidden)
             .frame(height: 66)
-            .padding(6)
-            .background(.quinary, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
+            .padding(PuzzleSpacing.s)
+            .puzzleInnerSurface()
     }
 
     @ViewBuilder
@@ -79,23 +78,23 @@ public struct QuickEntryView: View {
             if let parsed {
                 Label("\(ParserRegistry.displayName(for: parsed.gameID) ?? parsed.gameID) #\(parsed.puzzleNumber)",
                       systemImage: "checkmark.circle.fill")
-                    .font(.caption).foregroundStyle(.green)
+                    .font(PuzzleFont.caption).foregroundStyle(PuzzleColor.solved)
             } else if !text.isEmpty {
                 Label("Not recognized yet", systemImage: "questionmark.circle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(PuzzleFont.caption).foregroundStyle(.secondary)
             } else {
                 Text("Paste a Wordle, Connections, or Strands result")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(PuzzleFont.caption).foregroundStyle(.secondary)
             }
         case .saving:
             Label("Saving\u{2026}", systemImage: "arrow.up.circle")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(PuzzleFont.caption).foregroundStyle(.secondary)
         case .saved(let label):
             Label("Saved \(label)", systemImage: "checkmark.seal.fill")
-                .font(.caption).foregroundStyle(.green)
+                .font(PuzzleFont.caption).foregroundStyle(PuzzleColor.solved)
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(.red).lineLimit(2)
+                .font(PuzzleFont.caption).foregroundStyle(PuzzleColor.failed).lineLimit(2)
         }
     }
 
@@ -105,23 +104,24 @@ public struct QuickEntryView: View {
                 Label("Paste", systemImage: "doc.on.clipboard")
             }
             .controlSize(.small)
+            .buttonStyle(.glass)
             Spacer()
             Button { Task { await submit() } } label: {
                 Text("Submit").frame(minWidth: 60)
             }
             .controlSize(.small)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.glassProminent)
             .disabled(parsed == nil || phase == .saving)
         }
     }
 
     private var leaderboard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Today's household").font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: PuzzleSpacing.s) {
+            Text("Today's household").font(PuzzleFont.caption).foregroundStyle(.secondary)
             ForEach(Array(store.leaderboard.prefix(3).enumerated()), id: \.element.userID) { idx, score in
-                HStack(spacing: 8) {
+                HStack(spacing: PuzzleSpacing.s) {
                     Text("\(idx + 1)")
-                        .font(.caption.bold()).foregroundStyle(.secondary).frame(width: 12)
+                        .font(PuzzleFont.captionStrong).foregroundStyle(.secondary).frame(width: 12)
                     Avatar(
                         emoji: store.avatarEmoji(for: score.userID),
                         displayName: store.displayName(for: score.userID),
@@ -131,7 +131,7 @@ public struct QuickEntryView: View {
                     Text(store.displayName(for: score.userID)).font(.callout).lineLimit(1)
                     Spacer()
                     Text(String(format: "%+.2f", score.combined))
-                        .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                        .font(PuzzleFont.metricValue).foregroundStyle(.secondary)
                 }
             }
         }
@@ -143,11 +143,13 @@ public struct QuickEntryView: View {
                 Label("Open Puzzle House", systemImage: "macwindow")
             }
             .controlSize(.small)
+            .buttonStyle(.glass)
             Spacer()
             Button { Task { await store.refresh() } } label: {
                 Image(systemName: "arrow.clockwise")
             }
             .controlSize(.small)
+            .buttonStyle(.glass)
             .help("Refresh from iCloud")
         }
     }

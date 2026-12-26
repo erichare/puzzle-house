@@ -69,4 +69,35 @@ import PuzzleCore
         #expect(dist.buckets.first(where: { $0.label == "2" })?.count == 1)
         #expect(dist.buckets.first(where: { $0.label == "X" })?.count == 1)
     }
+
+    @Test func distributionHelpersComputeTotalPeakAndShare() {
+        let dist = GuessDistribution(gameID: "wordle", buckets: [
+            DistributionBucket(label: "3", count: 2, order: 3),
+            DistributionBucket(label: "4", count: 1, order: 4),
+            DistributionBucket(label: "X", count: 2, order: .max),
+        ])
+        #expect(dist.totalCount == 5)
+        #expect(dist.peakSolvedCount == 2)
+        if let three = dist.buckets.first(where: { $0.label == "3" }) {
+            #expect(abs(dist.share(of: three) - 0.4) < 0.0001)
+        } else {
+            Issue.record("Missing bucket 3")
+        }
+    }
+
+    @Test func distributionHelpersHandleEmptyAndAllFail() {
+        let empty = GuessDistribution(gameID: "wordle", buckets: [])
+        #expect(empty.totalCount == 0)
+        #expect(empty.peakSolvedCount == 0)
+        let dummy = DistributionBucket(label: "1", count: 0, order: 1)
+        let emptyShare = empty.share(of: dummy)
+        #expect(!emptyShare.isNaN)
+        #expect(emptyShare == 0)
+
+        let allFail = GuessDistribution(gameID: "wordle", buckets: [
+            DistributionBucket(label: "X", count: 3, order: .max),
+        ])
+        #expect(allFail.totalCount == 3)
+        #expect(allFail.peakSolvedCount == 0)
+    }
 }

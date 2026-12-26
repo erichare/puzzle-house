@@ -5,6 +5,8 @@ import PuzzleScoring
 import PuzzleUI
 #if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
 #endif
 
 public struct ResultDetailSheet: View {
@@ -31,7 +33,7 @@ public struct ResultDetailSheet: View {
 
         NavigationStack {
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(spacing: PuzzleSpacing.xl) {
                     header(game: game)
                     if visibility == .hidden {
                         hiddenPlaceholder
@@ -45,6 +47,7 @@ public struct ResultDetailSheet: View {
                 }
                 .padding()
             }
+            .background(PuzzleBackground().ignoresSafeArea())
             .navigationTitle(game?.displayName ?? result.gameID)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -153,27 +156,22 @@ public struct ResultDetailSheet: View {
             Text(grid)
                 .font(.system(.title2, design: .monospaced))
                 .lineSpacing(2)
-                .padding(20)
                 .frame(maxWidth: .infinity)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18))
+                .puzzleCard()
         }
     }
 
     @ViewBuilder
     private func scoreBlock(streak: Int) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: PuzzleSpacing.m) {
             LabeledContent("Score", value: scoreSummary)
             LabeledContent("Status", value: result.rawScore.solved ? "Solved" : "Not solved")
             if streak > 0 {
                 LabeledContent("Streak", value: "🔥 \(streak)")
             }
-            ForEach(result.gridData == nil ? [] : Array(metadataKeyValues), id: \.0) { pair in
-                LabeledContent(pair.0.capitalized, value: pair.1)
-            }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18))
+        .puzzleCard()
     }
 
     @ViewBuilder
@@ -181,46 +179,56 @@ public struct ResultDetailSheet: View {
         let summary = store.reactionSummary(for: result.id)
         let myEmoji = store.myReaction(for: result.id)
         let isOwn = result.authorUserID == store.currentUserID
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Reactions")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            if summary.isEmpty && isOwn {
-                Text("Others' reactions will show up here.")
-                    .font(.caption).foregroundStyle(.tertiary)
+        let inWindow = store.isWithinReactionWindow(result)
+        if inWindow || !summary.isEmpty {
+            VStack(alignment: .leading, spacing: PuzzleSpacing.m) {
+                Text("Reactions")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                if inWindow && summary.isEmpty && isOwn {
+                    Text("Others' reactions will show up here.")
+                        .font(.caption).foregroundStyle(.tertiary)
+                }
+                ReactionPicker(
+                    summary: summary,
+                    myEmoji: myEmoji,
+                    canReact: inWindow && !isOwn,
+                    onReact: { emoji in Task { try? await store.react(to: result.id, emoji: emoji) } },
+                    onClear: { Task { try? await store.clearMyReaction(on: result.id) } }
+                )
             }
-            ReactionPicker(
-                summary: summary,
-                myEmoji: myEmoji,
-                canReact: !isOwn,
-                onReact: { emoji in Task { try? await store.react(to: result.id, emoji: emoji) } },
-                onClear: { Task { try? await store.clearMyReaction(on: result.id) } }
-            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .puzzleCard()
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18))
     }
 
     @ViewBuilder
     private var rawPayloadBlock: some View {
         DisclosureGroup("Original share text") {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: PuzzleSpacing.m) {
                 Text(result.rawPayload)
                     .font(.system(.footnote, design: .monospaced))
                     .textSelection(.enabled)
-                #if canImport(UIKit)
+                #if canImport(UIKit) || canImport(AppKit)
                 Button {
-                    UIPasteboard.general.string = result.rawPayload
+                    copyRawPayload()
                 } label: {
                     Label("Copy to clipboard", systemImage: "doc.on.doc")
                 }
                 #endif
             }
-            .padding(.top, 8)
+            .padding(.top, PuzzleSpacing.s)
         }
-        .padding(16)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18))
+        .puzzleCard()
+    }
+
+    private func copyRawPayload() {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = result.rawPayload
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(result.rawPayload, forType: .string)
+        #endif
     }
 
     private var scoreSummary: String {
@@ -234,11 +242,5 @@ public struct ResultDetailSheet: View {
         case .custom(let value, let solved):
             return solved ? "Solved (\(Int(value)))" : "\(Int(value)) correct"
         }
-    }
-
-    private var metadataKeyValues: [(String, String)] {
-        // Best-effort: PuzzleResult doesn't carry metadata after the parser
-        // converts it; nothing to show today. Hook left for future fields.
-        []
     }
 }

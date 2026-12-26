@@ -5,7 +5,7 @@ Wordle, Connections, Strands, and Apple News' Emoji Game in a shared house,
 with streaks, a daily champion, and frictionless sharing via the Share Sheet
 and Messages.
 
-iOS / iPadOS / macOS (Mac Catalyst), native SwiftUI, CloudKit-backed. The full
+iOS / iPadOS / native macOS, SwiftUI, CloudKit-backed. The full
 implementation plan lives at `~/.claude/plans/my-parents-and-i-refactored-hippo.md`.
 
 ## Status
@@ -64,8 +64,21 @@ setup and real-device verification).
 - Real `HistoryView` grouping the rolling 14-day window by day with
   per-day leaderboard + expandable grids
 
-**Test suite: 71 unit tests, ~80 ms.**
-**Xcode build: succeeds for iOS Simulator without code signing.**
+**v0.5 – v0.6 — data safety, stats, macOS, Liquid Glass**
+- **Backup & restore:** Automatic local household backups, JSON export/restore
+  flow, and one-tap Undo on result deletion.
+- **Stats, charts & achievements:** Interactive `WinRateChart` and
+  `GuessDistributionChart`, a 4-week calendar activity heatmap,
+  `MemberDetailSheet` profiles, and earned/progress achievement badges.
+- **Native macOS targets:** `PuzzleHouseMac`, `PuzzleHouseMacWidget`, and
+  `PuzzleHouseMacShareExtension` share `PuzzleHouseKit` with iOS/iPadOS.
+- **Liquid Glass refresh (SDK 27):** Translucent content card surfaces
+  (opaque under Reduce Transparency) separated from Liquid Glass
+  overlays/chrome, `Tab` + `.sidebarAdaptable` navigation, redesigned
+  `HistoryView` and `ResultCard`, and WidgetKit `.accented` Home Screen mode.
+
+**Test suite: 159 unit tests (134 XCTest + 25 Swift Testing), all passing.**
+**Xcode build: succeeds for iOS Simulator and macOS without code signing.**
 
 ## Building
 
@@ -74,7 +87,7 @@ setup and real-device verification).
 ```bash
 cd PuzzleHouseKit
 swift build
-swift test           # 68 tests, <100ms
+swift test           # 159 tests (134 XCTest + 25 Swift Testing)
 
 # Paste a puzzle, get a parsed result:
 printf 'Wordle 1,247 4/6\n\n⬛🟨⬛⬛⬛\n⬛⬛🟨🟨⬛\n🟨🟩🟨⬛⬛\n🟩🟩🟩🟩🟩\n' \
@@ -93,18 +106,25 @@ xcodebuild -scheme PuzzleHouse \
   -destination 'generic/platform=iOS Simulator' \
   -configuration Debug CODE_SIGNING_ALLOWED=NO build
 
+# Compile-check for macOS (no signing required):
+xcodebuild -scheme PuzzleHouseMac \
+  -project PuzzleHouse.xcodeproj \
+  -destination 'generic/platform=macOS' \
+  -configuration Debug CODE_SIGNING_ALLOWED=NO build
+
 # Open in Xcode:
 open PuzzleHouse.xcodeproj
 ```
 
-Requires Xcode 26 / Swift 6.3. **iOS 26 / macOS 26 minimum** — the UI leans
-hard into the Liquid Glass material via `.glassEffect` and
-`GlassEffectContainer`, both of which require the iOS 26 SDK at runtime.
+Requires Xcode 27 / SDK 27 (verified with Xcode 27.3). **iOS 26.0 / macOS 26.0
+minimum** — the UI uses Liquid Glass (`.glassEffect` and `GlassEffectContainer`)
+for navigation, floating controls, and overlays alongside translucent content
+card surfaces (opaque under Reduce Transparency).
 
 ## Still requires you
 
 1. **Open `PuzzleHouse.xcodeproj` in Xcode.**
-2. **Set your Team** on each of the three targets in Signing & Capabilities
+2. **Set your Team** on each target in Signing & Capabilities
    (Automatic signing).
 3. **Provision the CloudKit container** `iCloud.com.jestats.PuzzleHouse` at
    <https://icloud.developer.apple.com/dashboard/> and deploy the schema for
@@ -140,7 +160,7 @@ The architecture review and plan call out items we explicitly punted from this
   pixel-sampling of the grid lives behind `EmojiGridReader.read(image:)`.
 - **Background queue drain** — `BGTaskScheduler` task so pending Share Ext
   writes flush even without a foreground open.
-- **App icon, widget, watch glance.**
+- **Custom app icon design, watch glance.**
 
 ## Layout
 
@@ -148,21 +168,29 @@ The architecture review and plan call out items we explicitly punted from this
 puzzle-house/
 ├── project.yml                         XcodeGen recipe
 ├── PuzzleHouse.xcodeproj/              GENERATED
-├── PuzzleHouse/                        Main app target
-├── PuzzleHouseShareExtension/          Share Extension
+├── PuzzleHouse/                        Main iOS/iPadOS app target
+├── PuzzleHouseShareExtension/          iOS Share Extension
 ├── PuzzleHouseMessages/                iMessage app extension
+├── PuzzleHouseWidget/                  WidgetKit Home Screen widget (shared source)
+├── PuzzleHouseMac/                     Native macOS app target
+├── PuzzleHouseMacShareExtension/       macOS Share Extension
+├── PuzzleHouseMacWidget/               macOS WidgetKit extension config & entitlements
 └── PuzzleHouseKit/                     Local Swift Package
     ├── Sources/
-    │   ├── PuzzleCore/                 Models, value types, PuzzleDay
+    │   ├── PuzzleCore/                 Models, value types, PuzzleDay, backups
     │   ├── PuzzleParsers/              Protocol, registry, per-game parsers
-    │   ├── PuzzleScoring/              z-score CombinedScore, streaks, SpoilerPolicy
-    │   ├── PuzzleCloudKit/             Real CK service, identifiers, App Group queue
+    │   ├── PuzzleScoring/              z-score CombinedScore, streaks, stats,
+    │   │                               achievements, SpoilerPolicy
+    │   ├── PuzzleCloudKit/             Real CK service, identifiers, cache,
+    │   │                               App Group queue, backups
     │   ├── PuzzleVision/               OCR pipeline + Emoji Game synth bridge
-    │   ├── PuzzleUI/                   Shared SwiftUI views (ResultCard, Avatar, etc.)
-    │   ├── PuzzleHouseApp/             HouseholdStore + Today/History/Houses/Settings,
-    │   │                               NotificationService, MessagesPickerView
-    │   └── puzzlecheck/                CLI sanity tool
-    └── Tests/                          68 tests
+    │   ├── PuzzleUI/                   Shared SwiftUI views (ResultCard, Avatar, Theme)
+    │   ├── PuzzleHouseApp/             HouseholdStore + Today/Stats/History/Houses/Settings,
+    │   │                               charts, NotificationService, MessagesPickerView
+    │   ├── PuzzleShareKit/             Shared Share Extension import core & status view
+    │   ├── puzzlecheck/                CLI sanity tool
+    │   └── make-icon/                  Starter AppIcon generator
+    └── Tests/                          159 tests (134 XCTest + 25 Swift Testing)
 ```
 
 ## Adding a New Game

@@ -8,10 +8,10 @@ import PuzzleUI
 public enum MacDetailTab: String, CaseIterable, Identifiable, Sendable {
     case today, stats, history
     public var id: String { rawValue }
-    var title: String {
+    public var title: String {
         switch self {
         case .today: return "Today"
-        case .stats: return "This Week"
+        case .stats: return "Stats"
         case .history: return "History"
         }
     }
@@ -40,7 +40,7 @@ public final class MacUICoordinator {
 }
 
 /// Native macOS root view. A `NavigationSplitView` with households in the
-/// sidebar and Today / This Week / History in the detail pane. Reuses the
+/// sidebar and Today / Stats / History in the detail pane. Reuses the
 /// existing cross-platform feature views (`TodayView`, `StatsView`,
 /// `HistoryView`) and sheets verbatim, so the Mac stays functionally in sync
 /// with iOS — only the *navigation shell* differs from `PuzzleHouseRootView`.
@@ -100,7 +100,7 @@ public struct RootMacView: View {
             }
             #endif
         }
-        .overlay { if store.isJoining { joiningOverlay } }
+        .overlay { if store.isJoining { JoiningOverlay() } }
         .animation(.snappy, value: store.isJoining)
         // One-time prompt for a real name + avatar (same as iOS).
         .sheet(isPresented: Binding(
@@ -109,9 +109,6 @@ public struct RootMacView: View {
         )) {
             EditMyMembershipSheet(store: store)
         }
-        // macOS defaults read small for this content-dense layout; bump the
-        // base size a notch so the shared text styles scale up across the app.
-        .dynamicTypeSize(.xLarge)
     }
 
     // MARK: Split view
@@ -303,21 +300,6 @@ public struct RootMacView: View {
             case .history: HistoryView(store: store)
             }
         }
-    }
-
-    // MARK: Joining overlay
-
-    private var joiningOverlay: some View {
-        ZStack {
-            Color.black.opacity(0.25).ignoresSafeArea()
-            VStack(spacing: 14) {
-                ProgressView().controlSize(.large)
-                Text("Joining house\u{2026}").font(.headline)
-            }
-            .padding(28)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
-        }
-        .transition(.opacity)
     }
 
     // MARK: Helpers

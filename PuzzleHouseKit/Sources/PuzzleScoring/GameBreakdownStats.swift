@@ -25,6 +25,19 @@ public struct GuessDistribution: Sendable, Equatable, Hashable, Identifiable {
 
     public var id: String { gameID }
 
+    public var totalCount: Int {
+        buckets.reduce(0) { $0 + $1.count }
+    }
+
+    public var peakSolvedCount: Int {
+        buckets.filter { $0.label != "X" }.map(\.count).max() ?? 0
+    }
+
+    public func share(of bucket: DistributionBucket) -> Double {
+        let total = totalCount
+        return total == 0 ? 0 : Double(bucket.count) / Double(total)
+    }
+
     public init(gameID: String, buckets: [DistributionBucket]) {
         self.gameID = gameID
         self.buckets = buckets

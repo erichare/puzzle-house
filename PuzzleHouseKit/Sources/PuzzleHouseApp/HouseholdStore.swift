@@ -600,6 +600,12 @@ public final class HouseholdStore {
         widgetStore.write(snap)
     }
 
+    /// True when a result falls within the rolling window for which reactions
+    /// are loaded and kept in memory.
+    public func isWithinReactionWindow(_ result: PuzzleResult) -> Bool {
+        result.puzzleDay >= today.advanced(by: -Self.streakWindowDays)
+    }
+
     public func reactions(for resultID: PuzzleResult.ID) -> [Reaction] {
         reactions.filter { $0.targetResultID == resultID }
     }

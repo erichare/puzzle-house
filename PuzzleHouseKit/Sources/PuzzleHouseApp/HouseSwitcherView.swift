@@ -1,5 +1,6 @@
 import SwiftUI
 import PuzzleCore
+import PuzzleUI
 
 public struct HouseSwitcherView: View {
     @Bindable var store: HouseholdStore
@@ -16,62 +17,64 @@ public struct HouseSwitcherView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            List {
-                Section("Your houses") {
-                    ForEach(store.households) { household in
-                        row(household)
-                    }
-                }
-                Section {
-                    Button {
-                        showingCreate = true
-                    } label: {
-                        Label("Create a house", systemImage: "plus.circle")
-                    }
+        List {
+            Section("Your houses") {
+                ForEach(store.households) { household in
+                    row(household)
                 }
             }
-            .navigationTitle("Houses")
-            .sheet(isPresented: $showingCreate) {
-                CreateHouseholdView(store: store)
-            }
-            .sheet(item: $editing) { household in
-                HouseEditSheet(store: store, household: household)
-            }
-            .sheet(item: $inviting) { household in
-                InviteSheet(store: store, household: household)
-            }
-            .sheet(item: $managingMembers) { household in
-                ManageMembersSheet(store: store, household: household)
-            }
-            .sheet(item: $backingUp) { household in
-                BackupBeforeDeleteSheet(store: store, household: household)
-            }
-            .alert(item: errorBinding) { msg in
-                Alert(title: Text("Something went wrong"), message: Text(msg.text))
-            }
-            .confirmationDialog(
-                deleting.map { deleteTitle($0) } ?? "",
-                isPresented: deleteConfirmationBinding,
-                presenting: deleting
-            ) { household in
-                let isOwner = household.createdByUserID == store.currentUserID
-                // Owners delete the only copy for everyone — make exporting a
-                // backup the prominent first step (only the active house is
-                // loaded, so gate on selection).
-                if isOwner && household.id == store.selectedHouseholdID {
-                    Button("Export backup first\u{2026}") { backingUp = household }
+            Section {
+                Button {
+                    showingCreate = true
+                } label: {
+                    Label("Create a house", systemImage: "plus.circle")
                 }
-                Button(isOwner ? "Delete" : "Leave", role: .destructive) {
-                    Task { await delete(household) }
-                }
-                Button("Cancel", role: .cancel) { deleting = nil }
-            } message: { household in
-                let isOwner = household.createdByUserID == store.currentUserID
-                Text(isOwner
-                     ? "This permanently deletes \(household.name) and every result inside it for all members. This can't be undone."
-                     : "You'll stop seeing results for \(household.name). The owner keeps the house and its history.")
             }
+        }
+        .navigationTitle("Houses")
+        #if os(iOS)
+        .scrollContentBackground(.hidden)
+        .background(PuzzleBackground().ignoresSafeArea())
+        #endif
+        .sheet(isPresented: $showingCreate) {
+            CreateHouseholdView(store: store)
+        }
+        .sheet(item: $editing) { household in
+            HouseEditSheet(store: store, household: household)
+        }
+        .sheet(item: $inviting) { household in
+            InviteSheet(store: store, household: household)
+        }
+        .sheet(item: $managingMembers) { household in
+            ManageMembersSheet(store: store, household: household)
+        }
+        .sheet(item: $backingUp) { household in
+            BackupBeforeDeleteSheet(store: store, household: household)
+        }
+        .alert(item: errorBinding) { msg in
+            Alert(title: Text("Something went wrong"), message: Text(msg.text))
+        }
+        .confirmationDialog(
+            deleting.map { deleteTitle($0) } ?? "",
+            isPresented: deleteConfirmationBinding,
+            presenting: deleting
+        ) { household in
+            let isOwner = household.createdByUserID == store.currentUserID
+            // Owners delete the only copy for everyone — make exporting a
+            // backup the prominent first step (only the active house is
+            // loaded, so gate on selection).
+            if isOwner && household.id == store.selectedHouseholdID {
+                Button("Export backup first\u{2026}") { backingUp = household }
+            }
+            Button(isOwner ? "Delete" : "Leave", role: .destructive) {
+                Task { await delete(household) }
+            }
+            Button("Cancel", role: .cancel) { deleting = nil }
+        } message: { household in
+            let isOwner = household.createdByUserID == store.currentUserID
+            Text(isOwner
+                 ? "This permanently deletes \(household.name) and every result inside it for all members. This can't be undone."
+                 : "You'll stop seeing results for \(household.name). The owner keeps the house and its history.")
         }
     }
 

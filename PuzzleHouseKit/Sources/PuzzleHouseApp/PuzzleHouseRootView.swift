@@ -64,24 +64,6 @@ public struct PuzzleHouseRootView: View {
     }
 }
 
-/// Shown while we're accepting an invite and waiting for the shared house to
-/// replicate, so tapping a link gives immediate feedback instead of a blank
-/// beat before the house appears.
-private struct JoiningOverlay: View {
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.25).ignoresSafeArea()
-            VStack(spacing: 14) {
-                ProgressView().controlSize(.large)
-                Text("Joining house\u{2026}").font(.headline)
-            }
-            .padding(28)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
-        }
-        .transition(.opacity)
-    }
-}
-
 private extension View {
     /// Presents onboarding as a full-screen cover on iOS and a sheet on macOS
     /// (macOS has no `fullScreenCover`).

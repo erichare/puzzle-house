@@ -4,6 +4,7 @@ import AppKit
 import UniformTypeIdentifiers
 import PuzzleCore
 import PuzzleParsers
+import PuzzleUI
 import PuzzleVision
 
 /// Mac-tailored "Add a result" sheet: paste text, drag/drop or choose a
@@ -31,20 +32,19 @@ struct MacAddResultSheet: View {
             titleBar
             Divider()
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: PuzzleSpacing.xl) {
                     pasteSection
                     if let parsed { detected(parsed) }
                     screenshotSection
                     emojiGameSection
                     if let error { errorBanner(error) }
                 }
-                .padding(20)
+                .padding(PuzzleSpacing.xl)
             }
             Divider()
             footer
         }
         .frame(width: 540, height: 680)
-        .background(.windowBackground)
         .onChange(of: text) { _, new in reparse(new) }
         .sheet(isPresented: $showingEmojiEntry) {
             EmojiGameEntryView { parsed, raw in
@@ -57,46 +57,47 @@ struct MacAddResultSheet: View {
     // MARK: Sections
 
     private var titleBar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: PuzzleSpacing.m) {
             Image(systemName: "puzzlepiece.fill")
                 .font(.title2)
                 .foregroundStyle(.tint)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Add a result").font(.title3.bold())
+            VStack(alignment: .leading, spacing: PuzzleSpacing.xxs) {
+                Text("Add a result").font(PuzzleFont.screenTitle)
                 Text("Paste, drop a screenshot, or log an Emoji Game")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Spacer()
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
+        .padding(.horizontal, PuzzleSpacing.xl)
+        .padding(.vertical, PuzzleSpacing.l)
     }
 
     private var pasteSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: PuzzleSpacing.s) {
             Label("Paste a puzzle result", systemImage: "doc.on.clipboard")
-                .font(.headline)
+                .font(PuzzleFont.sectionHeader)
             TextEditor(text: $text)
                 .font(.system(.body, design: .monospaced))
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 150)
-                .padding(8)
-                .background(.quinary, in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator))
+                .padding(PuzzleSpacing.s)
+                .puzzleInnerSurface()
                 .disabled(isSubmitting)
             Text("Copy the share text from Wordle, Connections, or Strands and paste it here.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(PuzzleFont.caption).foregroundStyle(.secondary)
         }
     }
 
     private var screenshotSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: PuzzleSpacing.s) {
             Label("Or use a screenshot", systemImage: "photo.on.rectangle.angled")
-                .font(.headline)
+                .font(PuzzleFont.sectionHeader)
             dropWell
-            HStack(spacing: 10) {
+            HStack(spacing: PuzzleSpacing.m) {
                 Button { chooseImage() } label: { Label("Choose Image\u{2026}", systemImage: "folder") }
+                    .buttonStyle(.glass)
                 Button { pasteImage() } label: { Label("Paste Image", systemImage: "doc.on.clipboard.fill") }
+                    .buttonStyle(.glass)
                 if isScanning {
                     ProgressView().controlSize(.small)
                     Text("Reading\u{2026}").font(.callout).foregroundStyle(.secondary)
@@ -108,74 +109,86 @@ struct MacAddResultSheet: View {
     }
 
     private var dropWell: some View {
-        RoundedRectangle(cornerRadius: 12)
-            .fill(isDropTargeted ? AnyShapeStyle(Color.accentColor.opacity(0.12)) : AnyShapeStyle(.quinary))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6]))
-                    .foregroundStyle(isDropTargeted ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-            )
-            .overlay(
-                VStack(spacing: 6) {
-                    Image(systemName: "arrow.down.doc").font(.title2).foregroundStyle(.secondary)
-                    Text("Drag a screenshot here").font(.callout).foregroundStyle(.secondary)
-                }
-            )
-            .frame(height: 90)
-            .onDrop(of: [.image, .fileURL], isTargeted: $isDropTargeted) { providers in
-                handleDrop(providers)
-            }
+        let shape = RoundedRectangle(cornerRadius: PuzzleTheme.innerCornerRadius, style: .continuous)
+        return VStack(spacing: PuzzleSpacing.xs) {
+            Image(systemName: "arrow.down.doc").font(.title2).foregroundStyle(.secondary)
+            Text("Drag a screenshot here").font(.callout).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 90)
+        .background(
+            isDropTargeted
+                ? Color.accentColor.opacity(0.12)
+                : Color.secondary.opacity(0.08),
+            in: shape
+        )
+        .overlay {
+            shape
+                .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6]))
+                .foregroundStyle(isDropTargeted ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+        }
+        .onDrop(of: [.image, .fileURL], isTargeted: $isDropTargeted) { providers in
+            handleDrop(providers)
+        }
     }
 
     private var emojiGameSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Emoji Game", systemImage: "face.smiling").font(.headline)
+        VStack(alignment: .leading, spacing: PuzzleSpacing.s) {
+            Label("Emoji Game", systemImage: "face.smiling").font(PuzzleFont.sectionHeader)
             Button { showingEmojiEntry = true } label: {
                 Label("Log Emoji Game\u{2026}", systemImage: "slider.horizontal.3")
             }
+            .buttonStyle(.glass)
             .disabled(isSubmitting || isScanning)
             Text("Apple News only shares a link, so enter how many moves you took. 6 = Perfect.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(PuzzleFont.caption).foregroundStyle(.secondary)
         }
     }
 
     private func detected(_ p: ParsedResult) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: PuzzleSpacing.m) {
             Image(systemName: "checkmark.seal.fill")
-                .foregroundStyle(.green).font(.title2)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(ParserRegistry.displayName(for: p.gameID) ?? p.gameID).font(.headline)
+                .foregroundStyle(PuzzleColor.solved).font(.title2)
+            VStack(alignment: .leading, spacing: PuzzleSpacing.xxs) {
+                Text(ParserRegistry.displayName(for: p.gameID) ?? p.gameID).font(PuzzleFont.sectionHeader)
                 Text("Puzzle #\(p.puzzleNumber) \u{00B7} \(p.rawScore.solved ? "Solved" : "Did not solve")")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Spacer()
         }
-        .padding(12)
+        .padding(PuzzleSpacing.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+        .background(
+            PuzzleColor.solved.opacity(0.12),
+            in: RoundedRectangle(cornerRadius: PuzzleTheme.innerCornerRadius, style: .continuous)
+        )
     }
 
     private func errorBanner(_ msg: String) -> some View {
         Text(msg)
-            .font(.callout).foregroundStyle(.red)
-            .padding(10)
+            .font(.callout).foregroundStyle(PuzzleColor.failed)
+            .padding(PuzzleSpacing.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.red.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+            .background(
+                PuzzleColor.failed.opacity(0.10),
+                in: RoundedRectangle(cornerRadius: PuzzleTheme.innerCornerRadius, style: .continuous)
+            )
     }
 
     private var footer: some View {
         HStack {
             Button("Cancel") { dismiss() }
                 .keyboardShortcut(.cancelAction)
+                .buttonStyle(.glass)
             Spacer()
             if isSubmitting { ProgressView().controlSize(.small) }
             Button("Save Result") { Task { await submit() } }
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
                 .disabled(parsed == nil || isSubmitting)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        .padding(.horizontal, PuzzleSpacing.xl)
+        .padding(.vertical, PuzzleSpacing.m)
     }
 
     // MARK: Logic

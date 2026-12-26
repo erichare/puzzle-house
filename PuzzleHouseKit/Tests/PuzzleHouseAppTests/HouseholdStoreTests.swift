@@ -375,4 +375,29 @@ final class HouseholdStoreTests: XCTestCase {
         try await store.leaveHousehold(friends)
         XCTAssertFalse(store.households.contains { $0.id == "h1" })
     }
+
+    func testIsWithinReactionWindowBoundary() async {
+        let service = FakeCloudKitService(
+            households: [household("h1")],
+            members: ["h1": [Membership(householdID: "h1", userID: "me", displayName: "Me", role: .owner)]]
+        )
+        let store = HouseholdStore(service: service, notifications: FakeNotificationService(), now: Self.fixedNow)
+        await store.bootstrap()
+
+        let makeResult: (PuzzleDay) -> PuzzleResult = { day in
+            PuzzleResult(
+                householdID: "h1",
+                authorUserID: "me",
+                gameID: "wordle",
+                puzzleNumber: 1247,
+                puzzleDay: day,
+                rawScore: .guesses(used: 3, outOf: 6, solved: true),
+                rawPayload: ""
+            )
+        }
+
+        XCTAssertTrue(store.isWithinReactionWindow(makeResult(store.today)))
+        XCTAssertTrue(store.isWithinReactionWindow(makeResult(store.today.advanced(by: -14))))
+        XCTAssertFalse(store.isWithinReactionWindow(makeResult(store.today.advanced(by: -15))))
+    }
 }
