@@ -83,3 +83,20 @@ public final class WidgetSnapshotStore: @unchecked Sendable {
         try? FileManager.default.removeItem(at: url)
     }
 }
+
+/// Formatting helpers shared between iOS and macOS widget targets.
+public enum WidgetFormatting {
+    /// Extracts up to two uppercase initials from a display name for monochrome
+    /// `.accented` widget rendering, falling back to `"?"` when no letter or
+    /// digit is present.
+    public static func initials(for displayName: String) -> String {
+        let letters = displayName
+            .split(whereSeparator: \.isWhitespace)
+            .compactMap { $0.first(where: { $0.isLetter || $0.isNumber }) }
+        guard let first = letters.first else { return "?" }
+        if letters.count == 1 {
+            return String(first).uppercased()
+        }
+        return "\(first)\(letters[letters.count - 1])".uppercased()
+    }
+}
