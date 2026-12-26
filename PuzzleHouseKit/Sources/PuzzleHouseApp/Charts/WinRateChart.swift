@@ -12,14 +12,16 @@ struct WinRateChart: View {
     @State private var selectedGame: String?
 
     var body: some View {
+        let selectedRate = selectedGame.flatMap(rate(named:))
+        let selectedName = selectedRate.map { displayName(for: $0.gameID) }
         VStack(alignment: .leading, spacing: PuzzleSpacing.xs) {
-            readoutHeader
+            readoutHeader(selectedRate: selectedRate, selectedName: selectedName)
             Chart {
                 ForEach(rates) { wr in
                     let name = displayName(for: wr.gameID)
                     let tint = Game.known(by: wr.gameID)?.color ?? .accentColor
-                    let isSelected = selectedGame == name
-                    let isDimmed = selectedGame != nil && !isSelected
+                    let isSelected = selectedName == name
+                    let isDimmed = selectedRate != nil && !isSelected
 
                     BarMark(
                         xStart: .value("Track Start", 0.0),
@@ -52,7 +54,7 @@ struct WinRateChart: View {
                         AxisValueLabel {
                             Text(name)
                                 .font(PuzzleFont.caption)
-                                .foregroundStyle(selectedGame == name ? .primary : .secondary)
+                                .foregroundStyle(selectedName == name ? .primary : .secondary)
                                 .lineLimit(1)
                         }
                     }
@@ -63,7 +65,7 @@ struct WinRateChart: View {
                         AxisValueLabel {
                             Text("\(percent(wr.rate))% · \(wr.solved)/\(wr.played)")
                                 .font(PuzzleFont.caption)
-                                .foregroundStyle(selectedGame == name ? .primary : .secondary)
+                                .foregroundStyle(selectedName == name ? .primary : .secondary)
                                 .monospacedDigit()
                                 .lineLimit(1)
                         }
@@ -75,11 +77,11 @@ struct WinRateChart: View {
         }
     }
 
-    private var readoutHeader: some View {
+    private func readoutHeader(selectedRate: WinRate?, selectedName: String?) -> some View {
         HStack {
-            if let selectedGame, let wr = rate(named: selectedGame) {
+            if let wr = selectedRate, let name = selectedName {
                 let emoji = Game.known(by: wr.gameID)?.emoji ?? "🧩"
-                Text("\(emoji) \(selectedGame)")
+                Text("\(emoji) \(name)")
                     .font(PuzzleFont.captionStrong)
                     .foregroundStyle(.primary)
                 Spacer()
@@ -88,7 +90,7 @@ struct WinRateChart: View {
                     .foregroundStyle(.primary)
                     .monospacedDigit()
             } else {
-                Text("Tap a bar for details")
+                Text("Touch and hold or drag a bar for details")
                     .font(PuzzleFont.caption)
                     .foregroundStyle(.secondary)
                 Spacer()

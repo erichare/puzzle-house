@@ -8,7 +8,7 @@ import PuzzleUI
 public enum MacDetailTab: String, CaseIterable, Identifiable, Sendable {
     case today, stats, history
     public var id: String { rawValue }
-    var title: String {
+    public var title: String {
         switch self {
         case .today: return "Today"
         case .stats: return "Stats"

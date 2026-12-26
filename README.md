@@ -72,8 +72,9 @@ setup and real-device verification).
   `MemberDetailSheet` profiles, and earned/progress achievement badges.
 - **Native macOS targets:** `PuzzleHouseMac`, `PuzzleHouseMacWidget`, and
   `PuzzleHouseMacShareExtension` share `PuzzleHouseKit` with iOS/iPadOS.
-- **Liquid Glass refresh (SDK 27):** Solid content cards separated from Liquid
-  Glass overlays/chrome, `Tab` + `.sidebarAdaptable` navigation, redesigned
+- **Liquid Glass refresh (SDK 27):** Translucent content card surfaces
+  (opaque under Reduce Transparency) separated from Liquid Glass
+  overlays/chrome, `Tab` + `.sidebarAdaptable` navigation, redesigned
   `HistoryView` and `ResultCard`, and WidgetKit `.accented` Home Screen mode.
 
 **Test suite: 159 unit tests (134 XCTest + 25 Swift Testing), all passing.**
@@ -117,8 +118,8 @@ open PuzzleHouse.xcodeproj
 
 Requires Xcode 27 / SDK 27 (verified with Xcode 27.3). **iOS 26.0 / macOS 26.0
 minimum** — the UI uses Liquid Glass (`.glassEffect` and `GlassEffectContainer`)
-for navigation, floating controls, and overlays alongside solid content
-surfaces.
+for navigation, floating controls, and overlays alongside translucent content
+card surfaces (opaque under Reduce Transparency).
 
 ## Still requires you
 

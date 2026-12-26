@@ -116,12 +116,12 @@ struct MacAddResultSheet: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: 90)
-        .puzzleInnerSurface()
-        .overlay {
-            if isDropTargeted {
-                shape.fill(Color.accentColor.opacity(0.12))
-            }
-        }
+        .background(
+            isDropTargeted
+                ? Color.accentColor.opacity(0.12)
+                : Color.secondary.opacity(0.08),
+            in: shape
+        )
         .overlay {
             shape
                 .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6]))

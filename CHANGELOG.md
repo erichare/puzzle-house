@@ -10,10 +10,12 @@ All notable changes to Puzzle House are documented here. This project adheres to
   (`.github/workflows/release.yml`) to `xcode-27` runners and bumped the
   marketing version to `0.6.0` across all seven iOS and macOS app/extension
   targets (`26.0` minimum OS).
-- **Liquid Glass chrome-vs-content refresh.** Separated solid content card
-  surfaces (`CardStyle`, scoped background shadows) from Liquid Glass overlays
-  and navigation chrome (`JoiningOverlay`, `UndoToast`, `EmojiPicker`), and
-  removed glass-on-glass stacking in `Celebration`.
+- **Liquid Glass chrome-vs-content refresh.** Separated translucent content
+  card surfaces (opaque under Reduce Transparency; `puzzleCard()`, scoped
+  background shadows) from Liquid Glass overlays and navigation chrome
+  (`JoiningOverlay`, `UndoToast`), migrated `EmojiPicker` pinned headers from
+  `.thinMaterial` to `.background(.bar)`, and removed glass-on-glass stacking
+  in `CelebrationOverlay`.
 - **Navigation modernization.** Adopted the SwiftUI `Tab` API with
   `.tabViewStyle(.sidebarAdaptable)` on iOS/iPadOS and consolidated each tab
   onto a single `NavigationStack` (`PuzzleHouseAdaptiveRoot`, `PaneNavigation`),

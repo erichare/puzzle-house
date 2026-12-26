@@ -20,11 +20,11 @@ struct PuzzleHouseCommands: Commands {
 
         // A dedicated "House" menu for navigation + sync.
         CommandMenu("House") {
-            Button("Today") { coordinator.detailTab = .today }
+            Button(MacDetailTab.today.title) { coordinator.detailTab = .today }
                 .keyboardShortcut("1", modifiers: .command)
-            Button("This Week") { coordinator.detailTab = .stats }
+            Button(MacDetailTab.stats.title) { coordinator.detailTab = .stats }
                 .keyboardShortcut("2", modifiers: .command)
-            Button("History") { coordinator.detailTab = .history }
+            Button(MacDetailTab.history.title) { coordinator.detailTab = .history }
                 .keyboardShortcut("3", modifiers: .command)
 
             Divider()

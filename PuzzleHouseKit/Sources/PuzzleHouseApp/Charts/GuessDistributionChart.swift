@@ -15,19 +15,17 @@ struct GuessDistributionChart: View {
         distribution.buckets.sorted { $0.order < $1.order }
     }
 
-    private var selectedBucket: DistributionBucket? {
-        guard let selectedLabel else { return nil }
-        return ordered.first(where: { $0.label == selectedLabel })
-    }
-
     var body: some View {
+        let selectedBucket = selectedLabel.flatMap { label in
+            ordered.first(where: { $0.label == label })
+        }
         VStack(alignment: .leading, spacing: PuzzleSpacing.xs) {
-            readoutHeader
+            readoutHeader(selectedBucket: selectedBucket)
             Chart(ordered) { bucket in
                 let isFail = bucket.label == "X"
                 let isPeak = !isFail && bucket.count > 0 && bucket.count == distribution.peakSolvedCount
-                let isSelected = selectedLabel == bucket.label
-                let isDimmed = selectedLabel != nil && !isSelected
+                let isSelected = selectedBucket?.label == bucket.label
+                let isDimmed = selectedBucket != nil && !isSelected
 
                 BarMark(
                     x: .value("Result", bucket.label),
@@ -67,7 +65,7 @@ struct GuessDistributionChart: View {
         }
     }
 
-    private var readoutHeader: some View {
+    private func readoutHeader(selectedBucket: DistributionBucket?) -> some View {
         HStack {
             if let bucket = selectedBucket {
                 Text(bucket.label == "X" ? "Did not solve (X)" : bucket.label)
@@ -79,7 +77,7 @@ struct GuessDistributionChart: View {
                     .foregroundStyle(.primary)
                     .monospacedDigit()
             } else {
-                Text("Tap a bar for share")
+                Text("Touch and hold or drag a bar for share")
                     .font(PuzzleFont.caption)
                     .foregroundStyle(.secondary)
                 Spacer()

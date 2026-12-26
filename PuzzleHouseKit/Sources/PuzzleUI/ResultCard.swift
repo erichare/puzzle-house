@@ -75,6 +75,7 @@ public struct ResultCard: View {
             if hideGrid {
                 Image(systemName: "lock.fill")
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
         }
     }

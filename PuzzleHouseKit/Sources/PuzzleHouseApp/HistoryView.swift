@@ -133,6 +133,7 @@ public struct HistoryView: View {
                     Image(systemName: "lock.fill")
                         .font(PuzzleFont.caption)
                         .foregroundStyle(.secondary)
+                        .accessibilityLabel("Hidden until you play")
                 } else {
                     Text(scoreSummary(for: result))
                         .font(PuzzleFont.captionStrong.monospacedDigit())
@@ -143,14 +144,8 @@ public struct HistoryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .contextMenu {
-            if result.authorUserID == store.currentUserID {
-                Button(role: .destructive) {
-                    Task { try? await store.deleteResult(result) }
-                } label: {
-                    Label("Delete", systemImage: "trash")
-                }
-            }
+        .deleteContextMenu(enabled: result.authorUserID == store.currentUserID) {
+            Task { try? await store.deleteResult(result) }
         }
     }
 
@@ -190,6 +185,21 @@ public struct HistoryView: View {
                 label: label,
                 results: (byDay[day] ?? []).sorted { $0.submittedAt < $1.submittedAt }
             )
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func deleteContextMenu(enabled: Bool, action: @escaping () -> Void) -> some View {
+        if enabled {
+            contextMenu {
+                Button(role: .destructive, action: action) {
+                    Label("Delete", systemImage: "trash")
+                }
+            }
+        } else {
+            self
         }
     }
 }
