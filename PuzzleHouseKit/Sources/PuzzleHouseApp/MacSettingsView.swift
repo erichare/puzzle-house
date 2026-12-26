@@ -22,16 +22,21 @@ public struct MacSettingsView: View {
 
     public var body: some View {
         TabView {
-            generalTab
-                .tabItem { Label("General", systemImage: "gearshape") }
-            profileTab
-                .tabItem { Label("Profile", systemImage: "person.crop.circle") }
-            notificationsTab
-                .tabItem { Label("Notifications", systemImage: "bell") }
-            houseTab
-                .tabItem { Label("House", systemImage: "house") }
-            advancedTab
-                .tabItem { Label("Advanced", systemImage: "wrench.and.screwdriver") }
+            Tab("General", systemImage: "gearshape") {
+                generalTab
+            }
+            Tab("Profile", systemImage: "person.crop.circle") {
+                profileTab
+            }
+            Tab("Notifications", systemImage: "bell") {
+                notificationsTab
+            }
+            Tab("House", systemImage: "house") {
+                houseTab
+            }
+            Tab("Advanced", systemImage: "wrench.and.screwdriver") {
+                advancedTab
+            }
         }
         .frame(width: 500, height: 420)
     }

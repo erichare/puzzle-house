@@ -27,52 +27,24 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-/// Adaptive shell: a bottom tab bar on a compact iPhone, a `NavigationSplitView`
-/// sidebar on a regular-width iPad. The same feature views back both — the only
-/// difference is the surrounding chrome (handled here + in `paneNavigation`).
+/// Adaptive shell: uses `TabView` with `.sidebarAdaptable` so iPhone shows a
+/// bottom tab bar and iPad adapts between a tab bar and sidebar. Each tab owns
+/// a single `NavigationStack` around its feature view.
 struct PuzzleHouseAdaptiveRoot: View {
     @Bindable var store: HouseholdStore
-
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    #endif
-    @State private var section: AppSection? = .today
+    @State private var section: AppSection = .today
 
     var body: some View {
-        #if os(iOS)
-        if sizeClass == .regular {
-            splitView
-        } else {
-            tabs
-        }
-        #else
-        tabs
-        #endif
-    }
-
-    private var tabs: some View {
-        TabView {
+        TabView(selection: $section) {
             ForEach(AppSection.allCases) { section in
-                view(for: section)
-                    .tabItem { Label(section.title, systemImage: section.symbol) }
-            }
-        }
-    }
-
-    private var splitView: some View {
-        NavigationSplitView {
-            List(selection: $section) {
-                ForEach(AppSection.allCases) { section in
-                    Label(section.title, systemImage: section.symbol).tag(section)
+                Tab(section.title, systemImage: section.symbol, value: section) {
+                    NavigationStack {
+                        view(for: section)
+                    }
                 }
             }
-            .navigationTitle(store.selectedHousehold.map { "\($0.iconEmoji) \($0.name)" } ?? "Puzzle House")
-        } detail: {
-            NavigationStack {
-                view(for: section ?? .today)
-                    .navigationTitle((section ?? .today).title)
-            }
         }
+        .tabViewStyle(.sidebarAdaptable)
     }
 
     @ViewBuilder

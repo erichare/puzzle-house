@@ -26,7 +26,14 @@ public struct TodayView: View {
                 MemberDetailSheet(store: store, userID: picked.id)
             }
             .sheet(isPresented: $showingSwitcher) {
-                HouseSwitcherView(store: store)
+                NavigationStack {
+                    HouseSwitcherView(store: store)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { showingSwitcher = false }
+                            }
+                        }
+                }
             }
             .refreshable { await store.refresh() }
             // iOS shows its own "Add" toolbar button + paste sheet here; on

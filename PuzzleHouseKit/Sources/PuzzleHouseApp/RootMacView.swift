@@ -11,7 +11,7 @@ public enum MacDetailTab: String, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .today: return "Today"
-        case .stats: return "This Week"
+        case .stats: return "Stats"
         case .history: return "History"
         }
     }
@@ -40,7 +40,7 @@ public final class MacUICoordinator {
 }
 
 /// Native macOS root view. A `NavigationSplitView` with households in the
-/// sidebar and Today / This Week / History in the detail pane. Reuses the
+/// sidebar and Today / Stats / History in the detail pane. Reuses the
 /// existing cross-platform feature views (`TodayView`, `StatsView`,
 /// `HistoryView`) and sheets verbatim, so the Mac stays functionally in sync
 /// with iOS — only the *navigation shell* differs from `PuzzleHouseRootView`.
@@ -109,9 +109,6 @@ public struct RootMacView: View {
         )) {
             EditMyMembershipSheet(store: store)
         }
-        // macOS defaults read small for this content-dense layout; bump the
-        // base size a notch so the shared text styles scale up across the app.
-        .dynamicTypeSize(.xLarge)
     }
 
     // MARK: Split view

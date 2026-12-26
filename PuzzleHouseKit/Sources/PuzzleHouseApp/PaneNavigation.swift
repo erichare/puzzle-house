@@ -1,17 +1,16 @@
 import SwiftUI
 
 extension View {
-    /// The Today / Stats / History feature views are standalone tabs on a
-    /// compact iPhone and supply their own `NavigationStack` + title. On macOS,
-    /// and on a regular-width iPad where they're embedded in a
-    /// `NavigationSplitView` detail, the host already owns the navigation chrome,
-    /// so we render the bare content to avoid a doubled title bar.
+    /// Sets the navigation title for feature views without wrapping them in a
+    /// nested `NavigationStack`. On iOS/iPadOS, `PuzzleHouseAdaptiveRoot` owns
+    /// one `NavigationStack` per tab; on macOS, `RootMacView`'s
+    /// `NavigationSplitView` owns both the chrome and the household title.
     @ViewBuilder
     func paneNavigation(title: String) -> some View {
         #if os(macOS)
         self
         #else
-        AdaptivePane(title: title) { self }
+        self.navigationTitle(title)
         #endif
     }
 
@@ -29,23 +28,6 @@ extension View {
 }
 
 #if os(iOS)
-/// Wraps a feature view in a `NavigationStack` only when compact (iPhone / iPad
-/// slide-over). In regular width the embedding `NavigationSplitView` owns the
-/// chrome, so we pass the bare content through.
-private struct AdaptivePane<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: () -> Content
-    @Environment(\.horizontalSizeClass) private var sizeClass
-
-    var body: some View {
-        if sizeClass == .regular {
-            content()
-        } else {
-            NavigationStack { content().navigationTitle(title) }
-        }
-    }
-}
-
 /// Centers and width-limits content in regular width (iPad), no-op when compact.
 private struct ReadableWidth<Content: View>: View {
     let maxWidth: CGFloat
