@@ -63,7 +63,7 @@ concurrency:
 jobs:
   ios-testflight:
     name: iOS TestFlight upload
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     env:
       AC_API_KEY_ID: ${{ secrets.AC_API_KEY_ID }}
@@ -105,31 +105,46 @@ jobs:
         with:
           ref: ${{ steps.tag.outputs.tag }}
 
-      # The macos-26 runner ships multiple Xcode versions. Pick the
-      # newest non-beta Xcode 26.x that ships the iOS device platform.
-      # 26.5 lacks the iOS device platform component on this image; we
-      # skip beta builds and 26.5 explicitly.
-      - name: Select archive-compatible Xcode 26
+      # The xcode-27 runner may ship multiple Xcode versions. Pick the
+      # newest non-beta Xcode 27.x if present, falling back to
+      # /Applications/Xcode.app, and assert Xcode 27+ with the iphoneos SDK.
+      - name: Select Xcode 27
         run: |
+          set -euo pipefail
           XCODE_PATH=$(
-            find /Applications -maxdepth 1 -type d -name 'Xcode_26*.app' \
+            find /Applications -maxdepth 1 -type d -name 'Xcode_27*.app' \
               | grep -vi beta \
-              | grep -Ev 'Xcode_26\.5([^0-9]|$)' \
               | sort -V \
-              | tail -n 1
+              | tail -n 1 || true
           )
+          if [ -z "$XCODE_PATH" ] && [ -d "/Applications/Xcode.app" ]; then
+            XCODE_PATH="/Applications/Xcode.app"
+          fi
           if [ -z "$XCODE_PATH" ]; then
-            echo "No archive-compatible non-beta Xcode 26.x below 26.5 found." >&2
+            echo "::error::No Xcode 27 installation found." >&2
             ls /Applications/ | grep -i Xcode || true
             exit 1
           fi
           echo "Selecting $XCODE_PATH"
           sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
           # Pin DEVELOPER_DIR + PATH so bare `xcodebuild` and `xcrun` both
-          # resolve to the chosen Xcode. The runner image presets these
-          # to whichever Xcode-beta is newest, which fights xcode-select.
-          echo "DEVELOPER_DIR=$XCODE_PATH/Contents/Developer" >> "$GITHUB_ENV"
+          # resolve to the chosen Xcode.
+          export DEVELOPER_DIR="$XCODE_PATH/Contents/Developer"
+          export PATH="$XCODE_PATH/Contents/Developer/usr/bin:$PATH"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           echo "$XCODE_PATH/Contents/Developer/usr/bin" >> "$GITHUB_PATH"
+          XCODE_VERSION_LINE=$(xcodebuild -version | head -n 1)
+          echo "$XCODE_VERSION_LINE"
+          XCODE_MAJOR=$(echo "$XCODE_VERSION_LINE" | sed -E 's/^Xcode ([0-9]+).*/\1/')
+          if ! [[ "$XCODE_MAJOR" =~ ^[0-9]+$ ]] || [ "$XCODE_MAJOR" -lt 27 ]; then
+            echo "::error::Expected Xcode 27+, got: $XCODE_VERSION_LINE" >&2
+            exit 1
+          fi
+          if ! xcodebuild -showsdks | grep -qE -- '-sdk iphoneos'; then
+            echo "::error::Required SDK (iphoneos) not found in xcodebuild -showsdks" >&2
+            xcodebuild -showsdks
+            exit 1
+          fi
 
       - name: Show available iOS SDKs (diagnostic)
         run: xcodebuild -showsdks | grep -i ios
@@ -200,7 +215,7 @@ jobs:
 
   mac-testflight:
     name: macOS TestFlight upload
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     env:
       AC_API_KEY_ID: ${{ secrets.AC_API_KEY_ID }}
@@ -244,25 +259,43 @@ jobs:
         with:
           ref: ${{ steps.tag.outputs.tag }}
 
-      # macOS only needs the macosx SDK, which 26.5 ships — so (unlike the iOS
-      # lane) we don't exclude 26.5; just pick the newest non-beta Xcode 26.x.
-      - name: Select newest Xcode 26
+      # Pick the newest non-beta Xcode 27.x if present, falling back to
+      # /Applications/Xcode.app, and assert Xcode 27+ with the macosx SDK.
+      - name: Select Xcode 27
         run: |
+          set -euo pipefail
           XCODE_PATH=$(
-            find /Applications -maxdepth 1 -type d -name 'Xcode_26*.app' \
+            find /Applications -maxdepth 1 -type d -name 'Xcode_27*.app' \
               | grep -vi beta \
               | sort -V \
-              | tail -n 1
+              | tail -n 1 || true
           )
+          if [ -z "$XCODE_PATH" ] && [ -d "/Applications/Xcode.app" ]; then
+            XCODE_PATH="/Applications/Xcode.app"
+          fi
           if [ -z "$XCODE_PATH" ]; then
-            echo "No non-beta Xcode 26.x found." >&2
+            echo "::error::No Xcode 27 installation found." >&2
             ls /Applications/ | grep -i Xcode || true
             exit 1
           fi
           echo "Selecting $XCODE_PATH"
           sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
-          echo "DEVELOPER_DIR=$XCODE_PATH/Contents/Developer" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$XCODE_PATH/Contents/Developer"
+          export PATH="$XCODE_PATH/Contents/Developer/usr/bin:$PATH"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           echo "$XCODE_PATH/Contents/Developer/usr/bin" >> "$GITHUB_PATH"
+          XCODE_VERSION_LINE=$(xcodebuild -version | head -n 1)
+          echo "$XCODE_VERSION_LINE"
+          XCODE_MAJOR=$(echo "$XCODE_VERSION_LINE" | sed -E 's/^Xcode ([0-9]+).*/\1/')
+          if ! [[ "$XCODE_MAJOR" =~ ^[0-9]+$ ]] || [ "$XCODE_MAJOR" -lt 27 ]; then
+            echo "::error::Expected Xcode 27+, got: $XCODE_VERSION_LINE" >&2
+            exit 1
+          fi
+          if ! xcodebuild -showsdks | grep -qE -- '-sdk macosx'; then
+            echo "::error::Required SDK (macosx) not found in xcodebuild -showsdks" >&2
+            xcodebuild -showsdks
+            exit 1
+          fi
 
       - name: Show available macOS SDKs (diagnostic)
         run: xcodebuild -showsdks | grep -i macos
