@@ -318,13 +318,11 @@ struct EditMyMembershipSheet: View {
         defer { loadingPhoto = false }
         do {
             guard let raw = try await item.loadTransferable(type: Data.self) else { return }
-            #if canImport(UIKit)
             if let downsampled = AvatarPhotoEncoder.encode(raw) {
                 photoData = downsampled
             } else {
                 error = "Couldn't process that image. Try a different one."
             }
-            #endif
         } catch {
             self.error = String(describing: error)
         }
