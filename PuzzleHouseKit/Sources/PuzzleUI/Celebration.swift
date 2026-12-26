@@ -54,7 +54,7 @@ public struct CelebrationOverlay: View {
             }
             .padding(PuzzleSpacing.xxl)
             .frame(maxWidth: 360)
-            .puzzleCard()
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
             .padding(PuzzleSpacing.xl)
             .scaleEffect(showsMotion && !appeared ? 0.8 : 1)
             .opacity(appeared ? 1 : 0)

@@ -100,7 +100,7 @@ public struct RootMacView: View {
             }
             #endif
         }
-        .overlay { if store.isJoining { joiningOverlay } }
+        .overlay { if store.isJoining { JoiningOverlay() } }
         .animation(.snappy, value: store.isJoining)
         // One-time prompt for a real name + avatar (same as iOS).
         .sheet(isPresented: Binding(
@@ -303,21 +303,6 @@ public struct RootMacView: View {
             case .history: HistoryView(store: store)
             }
         }
-    }
-
-    // MARK: Joining overlay
-
-    private var joiningOverlay: some View {
-        ZStack {
-            Color.black.opacity(0.25).ignoresSafeArea()
-            VStack(spacing: 14) {
-                ProgressView().controlSize(.large)
-                Text("Joining house\u{2026}").font(.headline)
-            }
-            .padding(28)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
-        }
-        .transition(.opacity)
     }
 
     // MARK: Helpers

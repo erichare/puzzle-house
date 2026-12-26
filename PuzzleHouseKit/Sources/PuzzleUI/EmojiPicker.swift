@@ -17,7 +17,7 @@ public struct EmojiPicker: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16, pinnedViews: [.sectionHeaders]) {
-                    ForEach(visibleCategorys, id: \.title) { section in
+                    ForEach(visibleCategories, id: \.title) { section in
                         SwiftUI.Section {
                             grid(section.emojis)
                         } header: {
@@ -27,7 +27,7 @@ public struct EmojiPicker: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal)
                                 .padding(.vertical, 6)
-                                .background(.thinMaterial)
+                                .background(.bar)
                         }
                     }
                 }
@@ -53,7 +53,7 @@ public struct EmojiPicker: View {
         #endif
     }
 
-    private var visibleCategorys: [Category] {
+    private var visibleCategories: [Category] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         guard !q.isEmpty else { return Self.sections }
         return Self.sections.compactMap { section in
