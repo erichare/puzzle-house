@@ -130,10 +130,11 @@ public struct TodayView: View {
             Text("\(idx + 1)")
                 .font(PuzzleFont.captionStrong.monospacedDigit())
                 .foregroundStyle(isLeader ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .frame(width: 22, height: 22)
+                .padding(PuzzleSpacing.xxs)
+                .frame(minWidth: 22, minHeight: 22)
                 .background(
                     isLeader ? Color.accentColor.opacity(0.14) : Color.clear,
-                    in: Circle()
+                    in: Capsule()
                 )
             Avatar(
                 emoji: store.avatarEmoji(for: score.userID),
