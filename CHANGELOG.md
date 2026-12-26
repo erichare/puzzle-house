@@ -3,6 +3,40 @@
 All notable changes to Puzzle House are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0]
+
+### Changed
+- **SDK 27 & CI migration.** Moved the release workflow
+  (`.github/workflows/release.yml`) to `xcode-27` runners and bumped the
+  marketing version to `0.6.0` across all seven iOS and macOS app/extension
+  targets (`26.0` minimum OS).
+- **Liquid Glass chrome-vs-content refresh.** Separated solid content card
+  surfaces (`CardStyle`, scoped background shadows) from Liquid Glass overlays
+  and navigation chrome (`JoiningOverlay`, `UndoToast`, `EmojiPicker`), and
+  removed glass-on-glass stacking in `Celebration`.
+- **Navigation modernization.** Adopted the SwiftUI `Tab` API with
+  `.tabViewStyle(.sidebarAdaptable)` on iOS/iPadOS and consolidated each tab
+  onto a single `NavigationStack` (`PuzzleHouseAdaptiveRoot`, `PaneNavigation`),
+  keeping `RootMacView` on a single `NavigationSplitView`.
+- **`HistoryView`, `TodayView`, `ResultCard`, and `ResultDetailSheet` redesign.**
+  Refreshed card layout and visual hierarchy, updated day-by-day history
+  presentation and detail sheets, and allowed the Today leaderboard rank badge
+  to scale for Dynamic Type.
+- **Interactive charts & 4-week calendar heatmap.** Upgraded `WinRateChart` and
+  `GuessDistributionChart` with interactive selection, added a 4-week calendar
+  activity heatmap and expanded member stats in `MemberDetailSheet`, and
+  refined `StatsView`.
+- **WidgetKit `.accented` Home Screen mode.** Added accented Liquid Glass
+  rendering support and clean member initial formatting across `WidgetSnapshot`
+  and `PuzzleHouseWidget` (shared with `PuzzleHouseMacWidget`).
+- **Tech-debt cleanup.** Removed legacy `puzzleGlassCard()` /
+  `puzzleGlassPill()` helpers, `AdaptivePane`, and pre-SDK-27 `.tabItem` /
+  legacy material modifiers.
+
+### Fixed
+- **macOS parity.** Enabled cross-platform avatar photo upload in `SettingsView`
+  and modernized `MacAddResultSheet` and `QuickEntryView`.
+
 ## [0.5.2]
 
 ### Changed
